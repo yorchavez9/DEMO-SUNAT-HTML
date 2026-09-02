@@ -108,30 +108,32 @@ var App = window.App || (window.App = {});
     _html() {
       var self = this;
       var marca = App.branding();
+      // Los dos botones se declaran siempre: cuál se ve lo decide el CSS según
+      // el ancho (.solo-movil / .solo-escritorio), nunca el JavaScript.
       return ''
-        + '<div class="px-5 py-5 flex items-center justify-between">'
-          + '<div>'
-            + '<h1 class="text-base font-extrabold flex items-center gap-2 tracking-tight" style="color: rgb(15 23 42);">'
-              + '<span class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0" style="background: ' + marca.color + '; color: white;">'
+        + '<div class="app-sidebar-cab">'
+          + '<div class="app-sidebar-marca">'
+            + '<h1 class="app-sidebar-titulo">'
+              + '<span class="app-sidebar-logo" style="background: ' + marca.color + ';">'
                 + '<i data-lucide="' + marca.icono + '" class="w-5 h-5"></i>'
               + '</span>'
-              + '<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + App.escapeHtml(marca.nombre) + '</span>'
+              + '<span class="app-sidebar-nombre">' + App.escapeHtml(marca.nombre) + '</span>'
             + '</h1>'
-            + '<p class="text-xs mt-1 font-medium" style="color: rgb(100 116 139);">' + App.escapeHtml(marca.descripcion) + '</p>'
+            + '<p class="app-sidebar-desc">' + App.escapeHtml(marca.descripcion) + '</p>'
           + '</div>'
-          + '<div style="display: flex; align-items: center; gap: 0.25rem;">'
-            + '<button id="sidebar-close" class="lg:hidden p-1" style="color: rgb(148 163 184);">'
+          + '<div class="app-sidebar-acciones">'
+            + '<button id="sidebar-close" type="button" class="btn-menu solo-movil" aria-label="Cerrar menú">'
               + '<i data-lucide="x" class="w-5 h-5"></i>'
             + '</button>'
-            + '<button id="sidebar-collapse" class="hidden lg:block p-1" title="Ocultar menú" style="color: rgb(148 163 184); background: transparent; border: none; cursor: pointer; border-radius: 0.375rem;">'
+            + '<button id="sidebar-collapse" type="button" class="btn-menu solo-escritorio" title="Ocultar menú" aria-label="Ocultar menú">'
               + '<i data-lucide="panel-left-close" class="w-5 h-5"></i>'
             + '</button>'
           + '</div>'
         + '</div>'
-        + '<nav class="flex-1 flex flex-col gap-1 p-4 overflow-y-auto">'
+        + '<nav class="app-sidebar-nav" aria-label="Secciones">'
           + this._menuHTML()
         + '</nav>'
-        + '<div class="p-4" style="display: flex; flex-direction: column; gap: 0.5rem;">'
+        + '<div class="app-sidebar-pie">'
           + this._linkHTML({ path: '/configuracion', icon: 'settings', label: 'Configuración' })
           + this._userBoxHTML()
         + '</div>';

@@ -25,33 +25,83 @@
     { path: '/inventario',         handler: function () { return new App.Inventario(); } },
   ]);
 
+  // El ancho manda: en escritorio el menú es una columna fija y en móvil un
+  // cajón. Una sola media query, la misma que usa css/components/sidebar.css.
+  var ESCRITORIO = window.matchMedia('(min-width: 1024px)');
+  var CLAVE_MENU = 'sistema_v1_menu_colapsado';
+
+  function leerColapsado() {
+    try { return localStorage.getItem(CLAVE_MENU) === '1'; } catch (e) { return false; }
+  }
+  function guardarColapsado(valor) {
+    try { localStorage.setItem(CLAVE_MENU, valor ? '1' : '0'); } catch (e) { /* modo privado */ }
+  }
+
+  /**
+   * Único punto que toca el DOM del menú: el CSS decide cómo se ve cada
+   * estado en cada ancho, aquí solo se anota cuál es el estado.
+   */
+  function aplicarMenu() {
+    var shell = document.getElementById('app-shell');
+    if (!shell) return;
+
+    var enEscritorio = ESCRITORIO.matches;
+    var cajonAbierto = !enEscritorio && sidebarOpen;
+
+    shell.setAttribute('data-menu', sidebarOpen ? 'abierto' : 'cerrado');
+    shell.setAttribute('data-escritorio', sidebarCollapsed ? 'oculto' : 'visible');
+
+    // Fuera de pantalla no debe recibir foco ni lectores de pantalla
+    var aside = document.getElementById('app-sidebar');
+    var oculto = enEscritorio ? sidebarCollapsed : !sidebarOpen;
+    if (aside) {
+      aside.setAttribute('aria-hidden', String(oculto));
+      if ('inert' in aside) aside.inert = oculto;
+    }
+
+    var abrirBtn = document.getElementById('btn-open-sidebar');
+    if (abrirBtn) abrirBtn.setAttribute('aria-expanded', String(cajonAbierto));
+
+    // El fondo no se mueve mientras el cajón lo tapa
+    document.body.style.overflow = cajonAbierto ? 'hidden' : '';
+  }
+
+  /** Enfoca sin romper nada si el botón todavía no existe. */
+  function enfocar(id) {
+    var el = document.getElementById(id);
+    if (el) el.focus();
+  }
+
   function toggleSidebar(open) {
     sidebarOpen = open;
-    var aside = document.getElementById('app-sidebar');
-    var overlay = document.getElementById('app-overlay');
-    if (aside) {
-      aside.style.transform = ''; // clear any desktop collapse override
-      aside.classList.toggle('translate-x-0', open);
-      aside.classList.toggle('-translate-x-full', !open);
-    }
-    if (overlay) overlay.classList.toggle('hidden', !open);
+    aplicarMenu();
+    if (ESCRITORIO.matches) return;
+    // El foco acompaña al cajón: entra en él al abrir, vuelve al botón al cerrar
+    enfocar(open ? 'sidebar-close' : 'btn-open-sidebar');
   }
 
   function toggleSidebarDesktop(collapsed) {
     sidebarCollapsed = collapsed;
-    var aside = document.getElementById('app-sidebar');
-    var spacer = document.getElementById('app-sidebar-spacer');
-    var expandBtn = document.getElementById('btn-expand-sidebar');
-    if (aside) {
-      // Inline style overrides Tailwind to avoid dynamic responsive class issues
-      aside.style.transform = collapsed ? 'translateX(-100%)' : '';
-    }
-    if (spacer) spacer.style.width = collapsed ? '0' : '18rem';
-    if (expandBtn) {
-      expandBtn.classList.toggle('hidden', !collapsed);
-      if (collapsed) App.refreshIcons();
-    }
+    guardarColapsado(collapsed);
+    aplicarMenu();
+    // Se pliega desde un botón que al plegarse desaparece: el foco pasa al que
+    // sí queda a la vista, para no dejarlo suelto en el <body>.
+    enfocar(collapsed ? 'btn-expand-sidebar' : 'sidebar-collapse');
   }
+
+  // Al cruzar el punto de ruptura el cajón móvil deja de tener sentido
+  function alCambiarAncho() {
+    if (ESCRITORIO.matches && sidebarOpen) sidebarOpen = false;
+    aplicarMenu();
+  }
+  if (ESCRITORIO.addEventListener) ESCRITORIO.addEventListener('change', alCambiarAncho);
+  else if (ESCRITORIO.addListener) ESCRITORIO.addListener(alCambiarAncho);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !sidebarOpen) return;
+    if (document.querySelector('[data-modal-overlay]')) return; // el modal cierra primero
+    toggleSidebar(false);
+  });
 
   function doLogout() {
     App.logout();
@@ -61,35 +111,39 @@
   function renderShell(currentPath) {
     var marca = App.branding();
     root.innerHTML = ''
-      + '<div class="min-h-screen flex" style="background: rgb(248 250 252);">'
-        + '<div id="app-overlay" class="fixed inset-0 z-30 hidden lg:hidden" style="background: rgb(15 23 42 / 0.5); backdrop-filter: blur(4px);"></div>'
-        + '<div id="app-sidebar-spacer" class="flex-shrink-0 hidden lg:block" style="width: 18rem; transition: width 0.3s ease;"></div>'
-        + '<aside id="app-sidebar" class="fixed top-0 left-0 z-40 w-72 h-screen bg-white flex flex-col -translate-x-full lg:translate-x-0 transform transition-transform duration-300" style="border-right: 1px solid rgb(241 245 249); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.05);">'
-          + '<div id="sidebar-content" class="flex flex-col h-full"></div>'
+      + '<div id="app-shell" class="app-shell" data-menu="cerrado" data-escritorio="visible">'
+        + '<div id="app-overlay" class="app-overlay"></div>'
+        + '<div class="app-sidebar-espacio" aria-hidden="true"></div>'
+        + '<aside id="app-sidebar" class="app-sidebar" aria-label="Menú principal">'
+          + '<div id="sidebar-content" class="app-sidebar-interior"></div>'
         + '</aside>'
-        + '<button id="btn-expand-sidebar" class="hidden" title="Mostrar menú" style="position: fixed; top: 1rem; left: 1rem; z-index: 30; padding: 0.5rem; background: white; border: 1px solid rgb(226 232 240); border-radius: 0.75rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.1); color: rgb(71 85 105); cursor: pointer;">'
+        + '<button id="btn-expand-sidebar" type="button" class="btn-expandir" title="Mostrar menú" aria-label="Mostrar menú">'
           + '<i data-lucide="panel-left-open" class="w-5 h-5"></i>'
         + '</button>'
-        + '<div class="flex-1 flex flex-col min-w-0">'
-          + '<header class="lg:hidden sticky top-0 z-20 px-4 py-3 flex items-center justify-between" style="background: rgb(255 255 255 / 0.8); backdrop-filter: blur(6px);">'
-            + '<button id="btn-open-sidebar" class="p-2 -ml-2 rounded-lg" style="color: rgb(51 65 85);">'
+        + '<div class="app-col">'
+          + '<header class="app-topbar">'
+            + '<button id="btn-open-sidebar" type="button" class="btn-menu" aria-label="Abrir menú" aria-controls="app-sidebar" aria-expanded="false">'
               + '<i data-lucide="menu" class="w-5 h-5"></i>'
             + '</button>'
-            + '<div class="flex items-center gap-2">'
-              + '<span id="marca-icono" class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: ' + marca.color + '; color: white;">'
+            + '<div class="app-topbar-marca">'
+              + '<span id="marca-icono" class="app-topbar-logo" style="background: ' + marca.color + ';">'
                 + '<i data-lucide="' + marca.icono + '" class="w-4 h-4"></i>'
               + '</span>'
-              + '<span id="marca-nombre" class="font-extrabold text-sm tracking-tight" style="color: rgb(15 23 42);">' + App.escapeHtml(marca.nombre) + '</span>'
+              + '<span id="marca-nombre" class="app-topbar-nombre">' + App.escapeHtml(marca.nombre) + '</span>'
             + '</div>'
-            + '<div class="w-9"></div>'
+            + '<span class="app-topbar-hueco" aria-hidden="true"></span>'
           + '</header>'
-          + '<main class="flex-1 p-4 md:p-6 lg:p-8 overflow-auto">'
-            + '<div class="max-w-6xl mx-auto">'
+          + '<main class="app-main">'
+            + '<div class="app-main-interior">'
               + '<div id="page-container"></div>'
             + '</div>'
           + '</main>'
         + '</div>'
       + '</div>';
+
+    sidebarOpen = false;
+    sidebarCollapsed = leerColapsado();
+    aplicarMenu();
 
     sidebar = new App.Sidebar({
       currentPath: currentPath,
@@ -154,6 +208,7 @@
     // 4) /login y /registro se renderizan sin shell (pantalla completa)
     if (path === '/login' || path === '/registro') {
       sidebar = null;
+      document.body.style.overflow = ''; // el shell se va con el cajón abierto
       root.innerHTML = '';
       page.render(root, router);
       return;
@@ -175,6 +230,10 @@
     var container = document.getElementById('page-container');
     container.innerHTML = '';
     page.render(container, router);
+
+    // Ahora scrollea la página (antes lo hacía el <main>): al cambiar de
+    // pantalla hay que volver arriba.
+    window.scrollTo(0, 0);
   });
 
   /**
