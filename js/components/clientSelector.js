@@ -14,7 +14,7 @@ App.clientSelectorHTML = function (cliente, placeholder) {
   if (cliente) {
     var tipoLabel = cliente.tipo_doc === '6' ? 'RUC' : cliente.tipo_doc === '1' ? 'DNI' : 'S/D';
     return ''
-      + '<div class="cs-selected" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.875rem; border-radius: 0.75rem; background: rgb(239 246 255); border: 1px solid rgb(191 219 254);">'
+      + '<div class="cs-selected" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.625rem 0.875rem; border-radius: 0.75rem; background: rgb(239 246 255); ">'
         + '<i data-lucide="check-circle-2" style="width: 20px; height: 20px; color: rgb(59 130 246); flex-shrink: 0;"></i>'
         + '<div style="flex: 1; min-width: 0;">'
           + '<div style="font-size: 11px; font-weight: 700; font-family: monospace; color: rgb(100 116 139); text-transform: uppercase; letter-spacing: 0.03em;">'
@@ -126,7 +126,7 @@ App.openClientManualModal = function (onConfirm) {
   var html = ''
     + '<div id="cm-overlay" style="position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem;">'
       + '<div id="cm-card" style="background: white; border-radius: 0.75rem; width: 100%; max-width: 28rem; box-shadow: 0 20px 60px rgba(0,0,0,0.2);">'
-        + '<div style="display: flex; align-items: center; justify-content: space-between; padding: 1rem; border-bottom: 1px solid rgb(241 245 249);">'
+        + '<div style="display: flex; align-items: center; justify-content: space-between; padding: 1rem; ">'
           + '<h2 style="font-size: 0.9375rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">'
             + '<i data-lucide="user-plus" style="width: 20px; height: 20px; color: rgb(59 130 246);"></i> Ingresar cliente manualmente'
           + '</h2>'

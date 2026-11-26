@@ -1,31 +1,9 @@
 var App = window.App || (window.App = {});
 
 (function () {
-  var MOTIVOS_NC = [
-    { cod: '01', desc: 'Anulación de la operación' },
-    { cod: '02', desc: 'Anulación por error en el RUC' },
-    { cod: '03', desc: 'Corrección por error en la descripción' },
-    { cod: '04', desc: 'Descuento global' },
-    { cod: '05', desc: 'Descuento por ítem' },
-    { cod: '06', desc: 'Devolución total/parcial' },
-    { cod: '07', desc: 'Bonificación/Descuento' },
-    { cod: '08', desc: 'Disminución en el valor' },
-    { cod: '09', desc: 'Otros' },
-  ];
-
-  var MOTIVOS_ND = [
-    { cod: '01', desc: 'Intereses por mora' },
-    { cod: '02', desc: 'Aumento en el valor' },
-    { cod: '03', desc: 'Penalidades / otros conceptos' },
-    { cod: '04', desc: 'Ajustes de valor de exportación' },
-    { cod: '05', desc: 'Ajustes por corrección de la moneda' },
-    { cod: '06', desc: 'Ajustes por corrección de la cantidad' },
-    { cod: '07', desc: 'Ajustes por descuentos no aplicados' },
-    { cod: '08', desc: 'Ajustes por cargos adicionales' },
-    { cod: '09', desc: 'Otros' },
-    { cod: '11', desc: 'Ajustes de operaciones de exportación' },
-    { cod: '12', desc: 'Ajustes afectos al IVAP' },
-  ];
+  // Catálogos 09 y 10 (ver js/components/sunat.js)
+  var MOTIVOS_NC = App.CAT09_MOTIVOS_NC;
+  var MOTIVOS_ND = App.CAT10_MOTIVOS_ND;
 
   var LABELS = {
     'facturas':        { titulo: 'Facturas',          icon: 'file-text',     method: 'listarFacturas',     hasCdr: true  },
@@ -41,26 +19,6 @@ var App = window.App || (window.App = {});
     'notas-credito': '07',
     'notas-debito':  '08',
   };
-
-  // ─── Dropdown de acciones (móvil/tablet) ──────────────
-  // El menú usa position:fixed para escapar del recorte de .table-wrap
-  // (overflow-x:auto también recorta en vertical). Como queda anclado al
-  // viewport, hay que cerrarlo ante cualquier scroll o resize.
-  function cerrarDropdowns() {
-    document.querySelectorAll('.row-dropdown').forEach(function (m) { m.style.display = 'none'; });
-  }
-
-  var globalHandlersBound = false;
-  function bindGlobalDropdownHandlers() {
-    if (globalHandlersBound) return;
-    globalHandlersBound = true;
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest('[data-dd-toggle]') && !e.target.closest('.row-dropdown')) cerrarDropdowns();
-    });
-    // capture: el scroll de contenedores internos no burbujea hasta window
-    window.addEventListener('scroll', cerrarDropdowns, true);
-    window.addEventListener('resize', cerrarDropdowns);
-  }
 
   App.DocumentList = class DocumentList {
     constructor(tipo) {
@@ -111,8 +69,8 @@ var App = window.App || (window.App = {});
             + '</div>'
             + '<style>'
             + '@media (min-width: 640px) { .filter-row { flex-direction: row !important; align-items: flex-end !important; } }'
-            + '@media (min-width: 1024px) { .actions-mobile { display: none !important; } }'
-            + '@media (max-width: 1023px) { .actions-desktop { display: none !important; } .actions-mobile { display: block !important; } }'
+            // Cliente: ocupa lo que sobra y se corta con "..." (en tabla, no en tarjetas)
+            + '@media (min-width: 768px) { td.dl-cliente { max-width: 0; width: 100%; min-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }'
             + '</style>'
           + '</div>'
           + '<div class="card" id="dl-body" style="padding: 0;">' + this._bodyHTML() + '</div>'
@@ -141,7 +99,7 @@ var App = window.App || (window.App = {});
       return '<table class="table-std js-dt" data-dt-key="doc-' + this.tipo + '" data-dt-order="1:desc"'
           + ' data-dt-buscar="Buscar en los resultados...">'
           + '<thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th>'
-          + '<th style="text-align: right;">Total</th><th>Estado</th><th data-nosort>Acciones</th></tr></thead>'
+          + '<th style="text-align: right;">Total</th><th>Estado</th><th data-nosort data-acciones>Acciones</th></tr></thead>'
           + '<tbody>' + rows + '</tbody>'
         + '</table>';
     }
@@ -164,64 +122,31 @@ var App = window.App || (window.App = {});
       var canAnular = !!TIPO_DOC_MAP[self.tipo] && estado !== 'anulado' && estado !== 'anulacion_en_proceso';
       var canNota = self.tipo === 'facturas' && estado !== 'anulado' && estado !== 'anulacion_en_proceso';
 
-      var BTN_BASE = 'display:inline-flex;align-items:center;gap:0.25rem;font-size:0.75rem;font-weight:700;padding:0.25rem 0.5rem;border-radius:0.375rem;background:transparent;border:none;cursor:pointer;';
-      var DD_BASE  = 'width:100%;text-align:left;display:flex;align-items:center;gap:0.5rem;padding:0.45rem 0.875rem;font-size:0.8125rem;font-weight:600;background:transparent;border:none;cursor:pointer;';
+      var pdfA    = 'data-download="pdf" data-id="' + d.id + '"';
+      var xmlA    = 'data-download="xml" data-id="' + d.id + '"';
+      var cdrA    = 'data-download="cdr" data-id="' + d.id + '"';
+      var ncA     = 'data-nota="' + d.id + '" data-nota-tipo="credito"';
+      var ndA     = 'data-nota="' + d.id + '" data-nota-tipo="debito"';
+      var anularA = 'data-anular="' + d.id + '"';
 
-      function mkBtn(dataAttrs, icon, label, color, loading) {
-        return '<button type="button" ' + dataAttrs + (loading ? ' disabled' : '') + ' style="' + BTN_BASE + 'color:' + color + ';">'
-          + (loading ? '<i data-lucide="loader-2" class="w-[14px] h-[14px] icon-spin"></i>' : '<i data-lucide="' + icon + '" class="w-[14px] h-[14px]"></i>')
-          + ' ' + label + '</button>';
-      }
-
-      function mkDdItem(dataAttrs, icon, label, color, loading) {
-        return '<button type="button" ' + dataAttrs + (loading ? ' disabled' : '') + ' style="' + DD_BASE + 'color:' + color + ';">'
-          + (loading ? '<i data-lucide="loader-2" class="w-[14px] h-[14px] icon-spin"></i>' : '<i data-lucide="' + icon + '" class="w-[14px] h-[14px]"></i>')
-          + ' ' + label + '</button>';
-      }
-
-      var pdfA    = 'data-download="pdf" data-id="' + d.id + '" title="PDF"';
-      var xmlA    = 'data-download="xml" data-id="' + d.id + '" title="XML"';
-      var cdrA    = 'data-download="cdr" data-id="' + d.id + '" title="CDR"';
-      var ncA     = 'data-nota="' + d.id + '" data-nota-tipo="credito" title="Nota Crédito"';
-      var ndA     = 'data-nota="' + d.id + '" data-nota-tipo="debito"  title="Nota Débito"';
-      var anularA = 'data-anular="' + d.id + '" title="Anular"';
-
-      var inlineBtns = ''
-        + mkBtn(pdfA, 'file-text', 'PDF', 'rgb(37 99 235)', pdfLoad)
-        + mkBtn(xmlA, 'file-code', 'XML', 'rgb(71 85 105)', xmlLoad)
-        + (self.config.hasCdr ? mkBtn(cdrA, 'file-archive', 'CDR', 'rgb(217 119 6)', cdrLoad) : '')
-        + (canNota ? mkBtn(ncA, 'trending-down', 'NC', 'rgb(29 78 216)', false) : '')
-        + (canNota ? mkBtn(ndA, 'trending-up',   'ND', 'rgb(180 83 9)', false) : '')
-        + (canAnular ? mkBtn(anularA, 'ban', 'Anular', 'rgb(220 38 38)', false) : '');
-
-      var ddId = 'row-dd-' + d.id;
-      var ddItems = ''
-        + mkDdItem(pdfA, 'file-text', 'PDF', 'rgb(37 99 235)', pdfLoad)
-        + mkDdItem(xmlA, 'file-code', 'XML', 'rgb(71 85 105)', xmlLoad)
-        + (self.config.hasCdr ? mkDdItem(cdrA, 'file-archive', 'CDR', 'rgb(217 119 6)', cdrLoad) : '')
-        + (canNota ? mkDdItem(ncA, 'trending-down', 'Nota Crédito', 'rgb(29 78 216)', false) : '')
-        + (canNota ? mkDdItem(ndA, 'trending-up',   'Nota Débito',  'rgb(180 83 9)', false) : '')
-        + (canAnular ? mkDdItem(anularA, 'ban', 'Anular', 'rgb(220 38 38)', false) : '');
+      // En orden de importancia: las primeras se ven sueltas y el resto pasa
+      // al menú "⋯" según el ancho de la pantalla
+      var acciones = App.accionesHTML([
+        { attrs: pdfA, icono: 'file-text', texto: 'Descargar PDF', tono: 'azul', cargando: pdfLoad },
+        { attrs: xmlA, icono: 'file-code-2', texto: 'Descargar XML', tono: 'gris', cargando: xmlLoad },
+        self.config.hasCdr ? { attrs: cdrA, icono: 'file-check-2', texto: 'Descargar CDR', tono: 'verde', cargando: cdrLoad } : null,
+        canNota ? { attrs: ncA, icono: 'file-minus-2', texto: 'Emitir nota de crédito', tono: 'indigo' } : null,
+        canNota ? { attrs: ndA, icono: 'file-plus-2', texto: 'Emitir nota de débito', tono: 'ambar' } : null,
+        canAnular ? { attrs: anularA, icono: 'ban', texto: 'Anular', tono: 'rojo', separar: true } : null,
+      ]);
 
       return '<tr>'
-        + '<td class="font-mono font-semibold" style="color:rgb(15 23 42);">' + App.escapeHtml(numero) + '</td>'
-        + '<td style="color:rgb(71 85 105);">' + App.escapeHtml((d.fecha_emision || '').slice(0, 10)) + '</td>'
-        + '<td style="max-width:20rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + App.escapeHtml(clienteNombre) + '</td>'
-        + '<td style="text-align:right;font-weight:700;color:rgb(15 23 42);" data-order="' + Number(total || 0) + '">' + App.fmtMoney(total, d.tipo_moneda) + '</td>'
+        + '<td class="font-mono font-semibold" style="color:rgb(15 23 42);white-space:nowrap;">' + App.escapeHtml(numero) + '</td>'
+        + '<td style="color:rgb(71 85 105);white-space:nowrap;">' + App.escapeHtml((d.fecha_emision || '').slice(0, 10)) + '</td>'
+        + '<td class="dl-cliente" title="' + App.escapeHtml(clienteNombre) + '">' + App.escapeHtml(clienteNombre) + '</td>'
+        + '<td style="text-align:right;font-weight:700;color:rgb(15 23 42);white-space:nowrap;" data-order="' + Number(total || 0) + '">' + App.fmtMoney(total, d.tipo_moneda) + '</td>'
         + '<td>' + App.estadoBadgeHTML(estado) + '</td>'
-        + '<td style="position:relative;">'
-          + '<div class="actions-desktop" style="display:flex;align-items:center;gap:0.25rem;flex-wrap:wrap;">' + inlineBtns + '</div>'
-          + '<div class="actions-mobile">'
-            + '<button type="button" data-dd-toggle="' + ddId + '" '
-              + 'style="display:inline-flex;align-items:center;padding:0.3rem 0.4rem;border-radius:0.375rem;color:rgb(100 116 139);background:transparent;border:none;cursor:pointer;">'
-              + '<i data-lucide="more-vertical" class="w-4 h-4"></i>'
-            + '</button>'
-            + '<div id="' + ddId + '" class="row-dropdown" '
-              + 'style="display:none;position:fixed;top:0;left:0;min-width:9.5rem;background:white;border:1px solid rgb(226 232 240);border-radius:0.75rem;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:40;padding:0.25rem 0;overflow:hidden;">'
-              + ddItems
-            + '</div>'
-          + '</div>'
-        + '</td>'
+        + '<td>' + acciones + '</td>'
         + '</tr>';
     }
 
@@ -231,7 +156,6 @@ var App = window.App || (window.App = {});
       this._bindDownloads();
       this._bindAnular();
       this._bindNota();
-      this._bindDropdowns();
     }
 
     _bind() {
@@ -242,35 +166,6 @@ var App = window.App || (window.App = {});
       this._bindDownloads();
       this._bindAnular();
       this._bindNota();
-      this._bindDropdowns();
-      bindGlobalDropdownHandlers();
-    }
-
-    _bindDropdowns() {
-      // Delegado: con la tabla paginada, las filas de las páginas siguientes
-      // no están en el DOM y no se les puede enganchar un listener directo.
-      App.delegarClick(this.container.querySelector('#dl-body'), '[data-dd-toggle]', function (btn, e) {
-          e.stopPropagation();
-          var menu = document.getElementById(btn.dataset.ddToggle);
-          if (!menu) return;
-          var estabaAbierto = menu.style.display !== 'none';
-          cerrarDropdowns();
-          if (estabaAbierto) return;
-
-          // Mostrar oculto para poder medirlo antes de posicionarlo
-          menu.style.visibility = 'hidden';
-          menu.style.display = 'block';
-
-          var r = btn.getBoundingClientRect();
-          var alto = menu.offsetHeight;
-          var ancho = menu.offsetWidth;
-          // Si no cabe abajo pero sí arriba, lo abrimos hacia arriba
-          var abrirArriba = (r.bottom + alto + 8 > window.innerHeight) && (r.top - alto - 8 > 0);
-
-          menu.style.top = (abrirArriba ? r.top - alto - 4 : r.bottom + 4) + 'px';
-          menu.style.left = Math.max(8, Math.min(r.right - ancho, window.innerWidth - ancho - 8)) + 'px';
-          menu.style.visibility = '';
-      });
     }
 
     _bindDownloads() {
@@ -306,7 +201,7 @@ var App = window.App || (window.App = {});
 
       overlay.innerHTML = ''
         + '<div style="position:relative;background:white;border-radius:1rem;box-shadow:0 20px 60px rgba(0,0,0,0.3);width:100%;max-width:28rem;">'
-          + '<div style="padding:1.25rem 1.5rem;border-bottom:1px solid rgb(241 245 249);display:flex;align-items:center;gap:0.75rem;">'
+          + '<div style="padding:1.25rem 1.5rem;display:flex;align-items:center;gap:0.75rem;">'
             + '<span style="width:2.25rem;height:2.25rem;background:rgb(254 226 226);color:rgb(220 38 38);border-radius:0.75rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
               + '<i data-lucide="ban" class="w-5 h-5"></i>'
             + '</span>'
@@ -325,7 +220,7 @@ var App = window.App || (window.App = {});
               ? '<p style="font-size:0.75rem;color:rgb(180 83 9);background:rgb(255 251 235);padding:0.5rem 0.75rem;border-radius:0.5rem;">Las boletas se anulan mediante un Resumen Diario enviado a SUNAT.</p>'
               : '')
           + '</div>'
-          + '<div style="padding:1rem 1.5rem;border-top:1px solid rgb(241 245 249);display:flex;justify-content:flex-end;gap:0.5rem;">'
+          + '<div style="padding:1rem 1.5rem;display:flex;justify-content:flex-end;gap:0.5rem;">'
             + '<button id="modal-cancel" class="btn-secondary">Cancelar</button>'
             + '<button id="modal-confirm" class="btn-danger" style="display:inline-flex;align-items:center;gap:0.5rem;">'
               + '<i data-lucide="ban" class="w-4 h-4"></i> Confirmar anulación'
@@ -439,7 +334,7 @@ var App = window.App || (window.App = {});
       overlay.innerHTML = ''
         + '<div style="display:flex;min-height:100%;align-items:flex-start;justify-content:center;padding:1rem;background:rgba(15,23,42,0.6);backdrop-filter:blur(4px);">'
           + '<div style="position:relative;background:white;border-radius:1rem;box-shadow:0 20px 60px rgba(0,0,0,0.3);width:100%;max-width:42rem;margin:2rem 0;">'
-            + '<div style="padding:1.25rem 1.5rem;border-bottom:1px solid rgb(241 245 249);display:flex;align-items:center;gap:0.75rem;">'
+            + '<div style="padding:1.25rem 1.5rem;display:flex;align-items:center;gap:0.75rem;">'
               + '<span style="width:2.25rem;height:2.25rem;' + iconStyle + 'border-radius:0.75rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
                 + '<i data-lucide="' + iconName + '" class="w-5 h-5"></i>'
               + '</span>'
@@ -489,7 +384,7 @@ var App = window.App || (window.App = {});
                 + '</p>'
               + '</div>'
             + '</div>'
-            + '<div style="padding:1rem 1.5rem;border-top:1px solid rgb(241 245 249);display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">'
+            + '<div style="padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">'
               + '<div id="nota-pdf-format">' + App.pdfFormatPickerHTML(pdfFormat) + '</div>'
               + '<div style="display:flex;gap:0.5rem;">'
                 + '<button id="nota-cancel" class="btn-secondary">Cancelar</button>'
@@ -564,9 +459,7 @@ var App = window.App || (window.App = {});
 
         var payload = Object.assign({}, formData, {
           cliente: { tipo_doc: clienteState.tipo_doc, num_doc: clienteState.num_doc, razon_social: clienteState.razon_social, direccion: clienteState.direccion || '' },
-          items: itemsState.map(function (it) {
-            return Object.assign({}, it, { cantidad: parseFloat(it.cantidad), precio_unitario: parseFloat(it.precio_unitario) });
-          }),
+          items: App.itemsToPayload(itemsState, false),
         });
 
         try {

@@ -37,7 +37,7 @@ App.Anulaciones = class Anulaciones {
         + '</div>'
         + '<div style="margin-bottom: 1.25rem; padding: 1rem; background: rgb(239 246 255); border-radius: 0.75rem; display: flex; gap: 0.75rem; font-size: 0.875rem; color: rgb(30 64 175);">'
           + '<i data-lucide="info" style="width: 20px; height: 20px; flex-shrink: 0; color: rgb(59 130 246); margin-top: 0.125rem;"></i>'
-          + '<div><strong>Comunicación de Baja</strong> — Anula facturas, notas de crédito y notas de débito ya enviadas a SUNAT. Plazo máximo: 7 días desde la emisión. Para anular <strong>boletas</strong> usa el módulo <a data-path="/resumenes" style="text-decoration: underline; font-weight: 600; cursor: pointer;">Resúmenes Diarios</a>.</div>'
+          + '<div><strong>Comunicación de Baja</strong> - Anula facturas, notas de crédito y notas de débito ya enviadas a SUNAT. Plazo máximo: 7 días desde la emisión. Para anular <strong>boletas</strong> usa el módulo <a data-path="/resumenes" style="text-decoration: underline; font-weight: 600; cursor: pointer;">Resúmenes Diarios</a>.</div>'
         + '</div>'
         + '<div class="card">'
           + '<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">'
@@ -74,26 +74,26 @@ App.Anulaciones = class Anulaciones {
         + '<thead><tr>'
           + '<th>Identificador</th><th>Fecha</th>'
           + '<th style="text-align: right;">Docs</th><th>Estado SUNAT</th>'
-          + '<th>Ticket</th><th></th>'
+          + '<th>Ticket</th><th data-acciones></th>'
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
       + '</table>';
   }
 
   _rowHTML(a) {
-    var fecha = (a.fecha_generacion || a.fecha_referencia || '').slice(0, 10) || '—';
-    var totalDocs = a.total_documentos != null ? a.total_documentos : (a.detalles ? a.detalles.length : '—');
+    var fecha = (a.fecha_generacion || a.fecha_referencia || '').slice(0, 10) || '-';
+    var totalDocs = a.total_documentos != null ? a.total_documentos : (a.detalles ? a.detalles.length : '-');
     var estadoSunat = a.estado_sunat || null;
-    var ticket = a.ticket || '—';
+    var ticket = a.ticket || '-';
     var isRefreshing = this.refreshing === a.id;
     var isSending = this.sending === a.id;
 
-    var enviarBtn = estadoSunat === 'pendiente'
-      ? '<button type="button" data-enviar="' + a.id + '" ' + (isSending ? 'disabled' : '') + ' '
-          + 'style="color: rgb(21 128 61); background: transparent; border: none; cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem; margin-right: 0.25rem;">'
-          + '<i data-lucide="' + (isSending ? 'loader-2' : 'send') + '" class="w-[14px] h-[14px] ' + (isSending ? 'icon-spin' : '') + '"></i> Enviar'
-        + '</button>'
-      : '';
+    var acciones = App.accionesHTML([
+      estadoSunat === 'pendiente'
+        ? { attrs: 'data-enviar="' + a.id + '"', icono: 'send', texto: 'Enviar a SUNAT', tono: 'verde', cargando: isSending }
+        : null,
+      { attrs: 'data-refresh="' + a.id + '"', icono: 'refresh-ccw', texto: 'Consultar estado en SUNAT', tono: 'azul', cargando: isRefreshing },
+    ]);
 
     return '<tr>'
       + '<td class="font-mono font-bold" style="color: rgb(15 23 42);">' + App.escapeHtml(a.identifier) + '</td>'
@@ -105,13 +105,7 @@ App.Anulaciones = class Anulaciones {
           : '')
         + '</td>'
       + '<td class="text-xs font-mono" style="color: rgb(100 116 139);">' + App.escapeHtml(ticket) + '</td>'
-      + '<td style="white-space: nowrap;">'
-        + enviarBtn
-        + '<button type="button" data-refresh="' + a.id + '" ' + (isRefreshing ? 'disabled' : '') + ' '
-          + 'style="color: rgb(37 99 235); background: transparent; border: none; cursor: pointer; padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">'
-          + '<i data-lucide="' + (isRefreshing ? 'loader-2' : 'refresh-ccw') + '" class="w-[14px] h-[14px] ' + (isRefreshing ? 'icon-spin' : '') + '"></i> Refrescar'
-        + '</button>'
-      + '</td>'
+      + '<td>' + acciones + '</td>'
       + '</tr>';
   }
 
@@ -245,12 +239,12 @@ App.NuevaAnulacionModal = class NuevaAnulacionModal {
   _tiposOpts(selected) {
     return ANUL_TIPOS_DOC.map(function (t) {
       return '<option value="' + t.cod + '"' + (t.cod === selected ? ' selected' : '') + '>'
-        + t.cod + ' – ' + t.label + '</option>';
+        + t.cod + ' - ' + t.label + '</option>';
     }).join('');
   }
 
   _detalleRowHTML(d, idx) {
-    return '<div data-row="' + idx + '" style="background: rgb(248 250 252); border: 1px solid rgb(226 232 240); border-radius: 0.75rem; padding: 0.75rem;">'
+    return '<div data-row="' + idx + '" style="background: rgb(248 250 252); border-radius: 0.75rem; padding: 0.75rem;">'
       + '<div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: flex-end;">'
         + '<div style="flex: 0 0 9rem;">'
           + '<label class="label" style="font-size: 0.75rem;">Tipo doc.</label>'
@@ -292,7 +286,7 @@ App.NuevaAnulacionModal = class NuevaAnulacionModal {
     return ''
       + '<div class="fixed inset-0 flex items-center justify-center z-50 p-4" style="background: rgb(15 23 42 / 0.6); backdrop-filter: blur(4px);">'
         + '<div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl" data-stop="1">'
-          + '<div style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgb(241 245 249);">'
+          + '<div style="padding: 1.25rem; display: flex; align-items: center; justify-content: space-between; ">'
             + '<h2 style="font-size: 1.125rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">'
               + '<i data-lucide="ban" style="width: 20px; height: 20px; color: rgb(239 68 68);"></i> Nueva Anulación'
             + '</h2>'
@@ -343,8 +337,8 @@ App.NuevaAnulacionModal = class NuevaAnulacionModal {
           + '</div>'
           + '<h2 style="font-size: 1.125rem; font-weight: 700; margin-bottom: 0.75rem;">' + App.escapeHtml(r.message) + '</h2>'
           + '<div style="background: rgb(248 250 252); border-radius: 0.75rem; padding: 1rem; font-size: 0.875rem; display: flex; flex-direction: column; gap: 0.375rem;">'
-            + '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Identificador:</span><span class="font-mono font-bold">' + App.escapeHtml((r.data && r.data.identifier) || '—') + '</span></div>'
-            + '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Documentos:</span><span style="font-weight: 700;">' + ((r.data && r.data.total_documentos) || '—') + '</span></div>'
+            + '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Identificador:</span><span class="font-mono font-bold">' + App.escapeHtml((r.data && r.data.identifier) || '-') + '</span></div>'
+            + '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Documentos:</span><span style="font-weight: 700;">' + ((r.data && r.data.total_documentos) || '-') + '</span></div>'
             + '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Estado:</span>' + App.estadoBadgeHTML(r.data && r.data.estado_sunat) + '</div>'
             + (r.data && r.data.ticket ? '<div style="display: flex; justify-content: space-between;"><span style="color: rgb(100 116 139);">Ticket SUNAT:</span><span class="font-mono text-xs">' + App.escapeHtml(r.data.ticket) + '</span></div>' : '')
           + '</div>'

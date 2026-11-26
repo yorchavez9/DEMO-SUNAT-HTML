@@ -3,12 +3,15 @@ var App = window.App || (window.App = {});
 /**
  * Capa de datos del sistema.
  *
- * El sistema se entrega VACÍO: no hay productos, clientes ni ningún dato de
- * ejemplo. Cada negocio carga los suyos, y todo vive en el localStorage de su
- * navegador (el navegador no puede escribir en el disco).
+ * Al abrir, el sistema agrega solo el catálogo de ejemplo de
+ * data/catalogo.json (categorías y productos de todos los tipos tributarios,
+ * con stock) para que se pueda emitir apenas se configuren las credenciales.
+ * Se aplica una vez por versión del catálogo y nunca toca los productos que
+ * el negocio ya tenga. Todo vive en el localStorage del navegador (el
+ * navegador no puede escribir en el disco).
  *
- * data/seed.js solo aporta los rubros —nombre, icono y color, para la
- * identidad visual— y la ficha vacía de la empresa. Se carga con <script src>
+ * data/seed.js aporta los rubros —nombre, icono y color, para la identidad
+ * visual—, la ficha vacía de la empresa y ese catálogo. Se carga con <script src>
  * y no con fetch, para que el sistema funcione igual abriendo index.html con
  * doble clic (file://) que servido por HTTP.
  *
@@ -18,6 +21,7 @@ var App = window.App || (window.App = {});
 (function () {
   var PREFIX = 'sistema_v1_';
   var COLS = ['productos', 'categorias', 'clientes', 'proveedores', 'compras', 'inventario'];
+  var CLAVE_CATALOGO = 'catalogo_version'; // versión del catálogo de ejemplo ya aplicada
 
   var cache = {};
   var empresa = null;
@@ -112,6 +116,47 @@ var App = window.App || (window.App = {});
     return cache.categorias.length;
   }
 
+  /**
+   * Agrega el catálogo de ejemplo: categorías que falten (por nombre) y
+   * productos que falten (por código), con su stock como movimiento de
+   * "Stock inicial". Lo que ya existe no se toca.
+   */
+  function sembrarCatalogo() {
+    var cat = semilla().catalogo || { categorias: [], productos: [] };
+    var res = { categorias: 0, productos: 0 };
+
+    cat.categorias.forEach(function (c) {
+      if (App.DB.categoriaPorNombre(c.nombre)) return;
+      App.DB.insert('categorias', { nombre: c.nombre, descripcion: c.descripcion || '', activo: true });
+      res.categorias++;
+    });
+
+    cat.productos.forEach(function (p) {
+      if (App.DB.productoPorCodigo(p.codigo)) return;
+      var controla = p.controla_stock !== false;
+      var datos = clonar(p);
+      // Si el negocio ya tenía la categoría con otra escritura ("ABARROTES"),
+      // el producto usa la suya
+      var existente = App.DB.categoriaPorNombre(p.categoria);
+      if (existente) datos.categoria = existente.nombre;
+      datos.controla_stock = controla;
+      datos.stock = controla ? 0 : null;
+      datos.stock_min = controla ? (p.stock_min || 0) : null;
+      datos.icbper = p.icbper != null ? p.icbper : null;
+      datos.factor_icbper = datos.icbper;
+      datos.activo = true;
+      var creado = App.DB.insert('productos', datos);
+      if (controla && Number(p.stock) > 0) {
+        App.DB.movimiento({
+          tipo: 'entrada', producto_id: creado.id, cantidad: Number(p.stock),
+          costo_unitario: p.costo_unitario, motivo: 'Stock inicial',
+        });
+      }
+      res.productos++;
+    });
+    return res;
+  }
+
   App.DB = {
     COLECCIONES: COLS,
 
@@ -119,8 +164,8 @@ var App = window.App || (window.App = {});
      * Carga rubros, empresa y las colecciones desde localStorage.
      *
      * Regla que no se rompe: los datos del negocio mandan. Arrancar el sistema
-     * jamás borra, reemplaza ni inventa nada. Lo que no existe todavía arranca
-     * vacío, y punto.
+     * jamás borra ni reemplaza nada. El catálogo de ejemplo solo SUMA lo que
+     * falta, una vez por versión.
      */
     init: function () {
       try {
@@ -139,6 +184,17 @@ var App = window.App || (window.App = {});
         // categorías: se le arma el catálogo con lo que ya usaba
         if (nuevas.indexOf('categorias') !== -1 && (cache.productos || []).length > 0) {
           derivarCategorias();
+        }
+
+        // Catálogo de ejemplo: se agrega solo, una vez por versión, sin tocar
+        // los productos que el negocio ya tenga. Si después borran productos
+        // del ejemplo no reaparecen; solo vuelve a sumar lo nuevo cuando sube
+        // la "version" de data/catalogo.json.
+        var version = Number((datos.catalogo && datos.catalogo.version) || 1);
+        var aplicada = Number(localStorage.getItem(key(CLAVE_CATALOGO)) || 0);
+        if (aplicada < version) {
+          sembrarCatalogo();
+          localStorage.setItem(key(CLAVE_CATALOGO), String(version));
         }
 
         return Promise.resolve(true);
@@ -161,14 +217,21 @@ var App = window.App || (window.App = {});
 
     rubros: function () { return rubros; },
 
+    /** Agrega lo que falte del catálogo de ejemplo. Devuelve cuántos agregó. */
+    cargarCatalogoEjemplo: function () { return sembrarCatalogo(); },
+
+    totalCatalogoEjemplo: function () {
+      var cat = semilla().catalogo || { productos: [], categorias: [] };
+      return { productos: cat.productos.length, categorias: cat.categorias.length };
+    },
+
     rubro: function (id) {
       return rubros.find(function (r) { return r.id === (id || (empresa && empresa.rubro)); }) || null;
     },
 
     /**
      * Fija el rubro del negocio. Solo afecta a la identidad visual (nombre,
-     * icono y color del sistema): NO toca ni un dato. El sistema se entrega
-     * vacío y cada negocio carga lo suyo.
+     * icono y color del sistema): NO toca ni un dato.
      */
     elegirRubro: function (id) {
       try {
@@ -438,17 +501,26 @@ var App = window.App || (window.App = {});
      *
      * Devuelve cuántos registros había en cada colección, para informarlo.
      */
-    borrarDatos: function () {
+    borrarDatos: function (opts) {
       var borrado = {};
+      // comoNuevo: además de vaciar, olvida que el sistema ya arrancó, así la
+      // próxima apertura vuelve a cargar el catálogo de ejemplo
+      var comoNuevo = !!(opts && opts.comoNuevo);
 
       COLS.forEach(function (col) {
         borrado[col] = (cache[col] || []).length;
         cache[col] = [];
-        escribirLocal(col, cache[col]);
+        if (comoNuevo) localStorage.removeItem(key(col));
+        else escribirLocal(col, cache[col]);
       });
 
+      // Vaciar deja la marca del catálogo puesta (queda vacío de verdad);
+      // "como nuevo" la quita para que el catálogo vuelva a cargarse
+      if (comoNuevo) localStorage.removeItem(key(CLAVE_CATALOGO));
+
       empresa = clonar(semilla().empresa);
-      escribirLocal('empresa', empresa);
+      if (comoNuevo) localStorage.removeItem(key('empresa'));
+      else escribirLocal('empresa', empresa);
 
       COLS.forEach(emitir);
       emitir('empresa');

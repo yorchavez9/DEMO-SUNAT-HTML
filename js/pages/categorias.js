@@ -63,7 +63,7 @@ var App = window.App || (window.App = {});
             + '<th>Categoría</th>'
             + '<th>Descripción</th>'
             + '<th style="text-align: right;">Productos</th>'
-            + '<th style="width: 5.5rem;"></th>'
+            + '<th data-acciones></th>'
           + '</tr></thead>'
           + '<tbody>'
           + lista.map(function (c) {
@@ -78,17 +78,15 @@ var App = window.App || (window.App = {});
 
             return '<tr>'
               + '<td><div style="font-weight: 600;">' + App.escapeHtml(c.nombre) + inactiva + '</div></td>'
-              + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(c.descripcion || '—') + '</td>'
+              + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(c.descripcion || '-') + '</td>'
               + '<td class="text-right" data-order="' + n + '">'
                 + '<span class="badge" style="' + estilo + '">' + App.fmtNumber(n, 0) + '</span>'
               + '</td>'
               + '<td>'
-                + '<div style="display: flex; gap: 0.25rem; justify-content: flex-end;">'
-                  + '<button data-editar="' + c.id + '" title="Editar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(37 99 235); background: transparent; border: none; cursor: pointer;">'
-                    + '<i data-lucide="pencil" class="w-4 h-4"></i></button>'
-                  + '<button data-borrar="' + c.id + '" title="Eliminar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(220 38 38); background: transparent; border: none; cursor: pointer;">'
-                    + '<i data-lucide="trash-2" class="w-4 h-4"></i></button>'
-                + '</div>'
+                + App.accionesHTML([
+                  { attrs: 'data-editar="' + c.id + '"', icono: 'pencil', texto: 'Editar', tono: 'azul' },
+                  { attrs: 'data-borrar="' + c.id + '"', icono: 'trash-2', texto: 'Eliminar', tono: 'rojo' },
+                ])
               + '</td>'
               + '</tr>';
           }).join('')

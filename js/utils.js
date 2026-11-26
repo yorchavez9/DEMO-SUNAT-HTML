@@ -62,7 +62,7 @@ App.estadoBadgeHTML = function (estado) {
     anulacion_en_proceso: 'Anulación en proceso',
   };
   var style = colors[estado] || 'background-color: rgb(241 245 249); color: rgb(51 65 85);';
-  var label = labels[estado] || estado || '—';
+  var label = labels[estado] || estado || '-';
   return '<span class="badge" style="' + style + '">' + App.escapeHtml(label) + '</span>';
 };
 
@@ -117,7 +117,7 @@ App.branding = function () {
 
 App.aplicarTitulo = function () {
   var b = App.branding();
-  document.title = b.nombre + ' — Facturación electrónica SUNAT';
+  document.title = b.nombre + ' - Facturación electrónica SUNAT';
 };
 
 /** "F001-00000123" a partir de la respuesta de la API (vacío si no viene). */
@@ -146,3 +146,60 @@ App.normalizeAnulacion = function (a) {
     ticket: a.ticket != null ? a.ticket : (a.sunat && a.sunat.ticket != null ? a.sunat.ticket : null),
   });
 };
+
+// ─── Modo claro / oscuro ─────────────────────────────────────
+// El atributo data-theme de <html> lo fija primero un script en el <head>
+// de index.html (así no hay destello claro al cargar en modo oscuro). Los
+// colores del modo oscuro viven en css/tema-oscuro.css.
+(function () {
+  var CLAVE = 'sistema_v1_tema';
+
+  App.getTema = function () {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  };
+
+  App.setTema = function (tema) {
+    tema = tema === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', tema);
+    try { localStorage.setItem(CLAVE, tema); } catch (e) { /* modo privado */ }
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', tema === 'dark' ? '#060B11' : '#2563eb');
+    document.dispatchEvent(new CustomEvent('temacambio', { detail: tema }));
+  };
+
+  App.toggleTema = function () {
+    App.setTema(App.getTema() === 'dark' ? 'light' : 'dark');
+  };
+
+  /** Colores para lo que no es CSS (gráficos de Chart.js). */
+  App.temaColores = function () {
+    var oscuro = App.getTema() === 'dark';
+    return {
+      superficie: oscuro ? '#080D14' : 'white',
+      titulo: oscuro ? 'rgb(241 245 249)' : 'rgb(15 23 42)',
+      texto: oscuro ? 'rgb(203 213 225)' : 'rgb(51 65 85)',
+      tenue: oscuro ? 'rgb(148 163 184)' : 'rgb(100 116 139)',
+      grid: oscuro ? '#111923' : 'rgb(226 232 240)',
+    };
+  };
+
+  /** Botón sol/luna. `clase` permite reutilizarlo en la barra o flotando. */
+  App.temaBotonHTML = function (clase) {
+    var oscuro = App.getTema() === 'dark';
+    var txt = oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+    return '<button type="button" data-tema-toggle class="' + (clase || 'btn-menu') + '" title="' + txt + '" aria-label="' + txt + '">'
+      + '<i data-lucide="' + (oscuro ? 'sun' : 'moon') + '" class="w-4 h-4"></i>'
+      + '</button>';
+  };
+
+  // Un solo listener para todos los botones, estén donde estén
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('[data-tema-toggle]');
+    if (!btn) return;
+    App.toggleTema();
+    document.querySelectorAll('[data-tema-toggle]').forEach(function (b) {
+      b.outerHTML = App.temaBotonHTML(b.className);
+    });
+    App.refreshIcons();
+  });
+})();

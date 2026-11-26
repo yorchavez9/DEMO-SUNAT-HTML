@@ -54,7 +54,6 @@
   display: flex;
   flex-direction: column;
   background: white;
-  border-right: 1px solid var(--menu-borde);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.05);
   transform: translateX(-100%);
   transition: transform var(--menu-mov);
@@ -149,7 +148,6 @@
   gap: 0.5rem;
   padding: 0.75rem 0.875rem;
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--menu-borde);
 }
 
 /* ── Fondo oscuro (solo móvil) ──────────────────────────── */
@@ -168,7 +166,7 @@
   visibility: visible;
 }
 
-/* ── Barra superior (solo móvil) ────────────────────────── */
+/* ── Barra superior: menú + marca (móvil) y usuario ─────── */
 .app-topbar {
   position: sticky;
   top: 0;
@@ -181,7 +179,6 @@
   padding-top: calc(0.625rem + env(safe-area-inset-top, 0px));
   background: rgb(255 255 255 / 0.85);
   backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--menu-borde);
 }
 .app-topbar-marca {
   display: flex;
@@ -208,10 +205,63 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Contrapeso del botón de menú para que la marca quede centrada */
+/* Contrapeso del botón de menú cuando no hay sesión */
 .app-topbar-hueco {
   width: 2.25rem;
   flex-shrink: 0;
+}
+
+/* Usuario de la sesión (derecha de la barra) */
+.app-topbar-usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.app-topbar-avatar {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background: rgb(37 99 235);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+.app-topbar-datos {
+  display: none; /* en móvil solo el avatar */
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.app-topbar-usuario-nombre {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: rgb(15 23 42);
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app-topbar-usuario-login {
+  font-size: 0.625rem;
+  color: rgb(100 116 139);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.app-topbar-usuario .btn-menu svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (min-width: 640px) {
+  .app-topbar-datos {
+    display: flex;
+  }
 }
 
 /* ── Botones de menú ────────────────────────────────────── */
@@ -249,7 +299,7 @@
   justify-content: center;
   padding: 0.5rem;
   background: white;
-  border: 1px solid rgb(226 232 240);
+  border: none;
   border-radius: 0.75rem;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
   color: rgb(71 85 105);
@@ -364,9 +414,27 @@
     display: inline-flex;
   }
 
-  .app-overlay,
-  .app-topbar {
+  .app-overlay {
     display: none;
+  }
+  /* En escritorio la barra queda solo para el usuario: el menú y la marca
+     ya están en el lateral. Con el lateral plegado vuelve la marca y se deja
+     sitio al botón flotante de "Mostrar menú". */
+  .app-topbar {
+    padding: 0.75rem 2rem;
+  }
+  #btn-open-sidebar,
+  .app-topbar-marca {
+    display: none;
+  }
+  .app-shell[data-escritorio="oculto"] .app-topbar {
+    padding-left: 4.5rem;
+  }
+  .app-shell[data-escritorio="oculto"] .app-topbar-marca {
+    display: flex;
+  }
+  .app-shell[data-escritorio="oculto"] .btn-expandir {
+    top: calc(0.5rem + env(safe-area-inset-top, 0px));
   }
   .solo-movil {
     display: none;

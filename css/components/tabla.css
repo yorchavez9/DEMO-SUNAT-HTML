@@ -111,7 +111,7 @@ div.dt-container div.dt-search input.dt-input {
   background-repeat: no-repeat;
   background-position: left 0.8125rem center;
   background-size: 1rem 1rem;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.75rem;
   appearance: none;
   -webkit-appearance: none;
@@ -134,7 +134,8 @@ div.dt-container div.dt-search input.dt-input:focus {
   background-color: white;
   /* La lupa se tiñe de primario al enfocar */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'%3E%3C/circle%3E%3Cpath d='m21 21-4.3-4.3'%3E%3C/path%3E%3C/svg%3E");
-  box-shadow: 0 0 0 3px var(--dt-primario-anillo);
+  border-color: var(--foco, var(--dt-primario));
+  box-shadow: none;
 }
 
 /* ─────────────────────────────────────────────────────────
@@ -167,7 +168,7 @@ div.dt-container div.dt-length select.dt-input {
   background-repeat: no-repeat;
   background-position: right 0.625rem center;
   background-size: 1rem 1rem;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.75rem;
   appearance: none;
   -webkit-appearance: none;
@@ -180,7 +181,8 @@ div.dt-container div.dt-length select.dt-input:hover {
 div.dt-container div.dt-length select.dt-input:focus {
   outline: none;
   background-color: white;
-  box-shadow: 0 0 0 3px var(--dt-primario-anillo);
+  border-color: var(--foco, var(--dt-primario));
+  box-shadow: none;
 }
 
 /* ─────────────────────────────────────────────────────────
@@ -410,4 +412,128 @@ div.dt-container div.dt-processing {
   table.dataTable thead > tr > th span.dt-column-order {
     transition: none;
   }
+}
+
+/* ─────────────────────────────────────────────────────────
+   COLUMNA DE ACCIONES Y VISTA DE TARJETAS (MÓVIL)
+
+   js/components/tabla.js marca cada celda con su título (data-label) y
+   con la clase de su papel: dt-c-principal (título de la tarjeta) y
+   dt-c-acciones (botones).
+   ───────────────────────────────────────────────────────── */
+table.dataTable td.dt-c-acciones,
+table.dataTable th[data-acciones] {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+
+@media (max-width: 767px) {
+  table.dataTable.dt-tarjetas {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  table.dataTable.dt-tarjetas thead { display: none; }
+  table.dataTable.dt-tarjetas tbody { display: block; }
+
+  table.dataTable.dt-tarjetas tbody > tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    row-gap: 0.125rem;
+    align-items: center;
+    margin-bottom: 0.625rem;
+    padding: 0.75rem 0.875rem;
+    border-radius: 0.875rem;
+    background: rgb(248 250 252);
+  }
+  table.dataTable.dt-tarjetas tbody > tr:last-child { margin-bottom: 0; }
+  table.dataTable.dt-tarjetas.table-std tbody > tr:hover { background: rgb(241 245 249); }
+
+  table.dataTable.dt-tarjetas tbody > tr > td {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+    max-width: none !important;
+    padding: 0.25rem 0 !important;
+    text-align: right !important;
+    white-space: normal !important;
+    font-size: 0.8125rem;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgb(100 116 139);
+    text-align: left;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td[data-label=""]::before { content: none; }
+
+  /* Celdas con varias líneas (nombre + detalle): se apilan a la derecha
+     de su etiqueta en vez de quedar una al lado de la otra */
+  table.dataTable.dt-tarjetas tbody > tr > td:not(.dt-c-acciones):not(.dt-c-principal):has(> div ~ div),
+  table.dataTable.dt-tarjetas tbody > tr > td:not(.dt-c-acciones):not(.dt-c-principal):has(> div ~ span) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td:not(.dt-c-acciones):not(.dt-c-principal):has(> div ~ div)::before,
+  table.dataTable.dt-tarjetas tbody > tr > td:not(.dt-c-acciones):not(.dt-c-principal):has(> div ~ span)::before { grid-row: 1 / span 4; }
+  table.dataTable.dt-tarjetas tbody > tr > td:not(.dt-c-acciones):not(.dt-c-principal) > * { grid-column: 2; }
+
+  /* Título de la tarjeta (arriba a la izquierda) */
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-principal {
+    grid-column: 1;
+    grid-row: 1;
+    justify-content: flex-start;
+    text-align: left !important;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    padding-bottom: 0.375rem !important;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-principal::before { content: none; }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-principal { display: block; }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-principal > * { min-width: 0; }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-principal > div + div { margin-top: 0.125rem; font-weight: 500; }
+
+  /* Botones (arriba a la derecha) */
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-acciones {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    align-self: start;
+    width: auto !important;
+    justify-content: flex-end;
+    padding-bottom: 0.375rem !important;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-acciones::before { content: none; }
+
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-c-oculta { display: none; }
+
+  /* Fila de "sin resultados" */
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-empty {
+    justify-content: center;
+    text-align: center !important;
+  }
+  table.dataTable.dt-tarjetas tbody > tr > td.dt-empty::before { content: none; }
+  table.dataTable.dt-tarjetas tbody > tr:has(> td.dt-empty) { background: transparent; }
+
+  /* En tarjetas no hace falta el scroll horizontal ni el sangrado */
+  div.dt-container div.dt-layout-row.dt-layout-table:has(table.dt-tarjetas) {
+    overflow-x: visible;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+html[data-theme="dark"] table.dataTable.dt-tarjetas tbody > tr > td::before { color: rgb(148 163 184); }
+@media (max-width: 767px) {
+  html[data-theme="dark"] table.dataTable.dt-tarjetas tbody > tr { background: #090F16; }
+  html[data-theme="dark"] table.dataTable.dt-tarjetas.table-std tbody > tr:hover { background: #0B111A; }
 }

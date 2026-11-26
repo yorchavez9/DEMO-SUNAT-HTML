@@ -87,7 +87,7 @@ var App = window.App || (window.App = {});
       return ''
         + '<table class="table-std js-dt" data-dt-key="' + this.col + '" data-dt-buscar="Buscar por nombre, RUC/DNI o correo...">'
             + '<thead><tr>'
-              + '<th>Documento</th><th>Razón social / Nombre</th><th>Contacto</th><th style="width: 5.5rem;"></th>'
+              + '<th>Documento</th><th data-principal>Razón social / Nombre</th><th>Contacto</th><th data-acciones></th>'
             + '</tr></thead>'
             + '<tbody>'
             + lista.map(function (c) {
@@ -101,19 +101,17 @@ var App = window.App || (window.App = {});
                 + '</td>'
                 + '<td>'
                   + '<div style="font-weight: 600;">' + App.escapeHtml(c.razon_social) + inactivo + '</div>'
-                  + '<div class="text-xs" style="color: rgb(148 163 184);">' + App.escapeHtml(c.direccion || '—') + '</div>'
+                  + '<div class="text-xs" style="color: rgb(148 163 184);">' + App.escapeHtml(c.direccion || '-') + '</div>'
                 + '</td>'
                 + '<td class="text-xs">'
-                  + '<div>' + App.escapeHtml(c.email || '—') + '</div>'
+                  + '<div>' + App.escapeHtml(c.email || '-') + '</div>'
                   + (c.telefono ? '<div style="color: rgb(148 163 184);">' + App.escapeHtml(c.telefono) + '</div>' : '')
                 + '</td>'
                 + '<td>'
-                  + '<div style="display: flex; gap: 0.25rem; justify-content: flex-end;">'
-                    + '<button data-editar="' + c.id + '" title="Editar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(37 99 235); background: transparent; border: none; cursor: pointer;">'
-                      + '<i data-lucide="pencil" class="w-4 h-4"></i></button>'
-                    + '<button data-borrar="' + c.id + '" title="Eliminar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(220 38 38); background: transparent; border: none; cursor: pointer;">'
-                      + '<i data-lucide="trash-2" class="w-4 h-4"></i></button>'
-                  + '</div>'
+                  + App.accionesHTML([
+                    { attrs: 'data-editar="' + c.id + '"', icono: 'pencil', texto: 'Editar', tono: 'azul' },
+                    { attrs: 'data-borrar="' + c.id + '"', icono: 'trash-2', texto: 'Eliminar', tono: 'rojo' },
+                  ])
                 + '</td>'
                 + '</tr>';
             }).join('')
@@ -242,7 +240,7 @@ var App = window.App || (window.App = {});
       this._bind();
     }
 
-    /** Autocompleta la ficha desde SUNAT (RUC) o RENIEC (DNI) vía api.json.pe. */
+    /** Autocompleta la ficha desde SUNAT (RUC) o RENIEC (DNI) vía apisperu.com o api.json.pe. */
     async _consultarDoc() {
       // Los datos del formulario se pierden al re-renderizar, así que los
       // guardamos en `editando` antes de disparar la consulta.

@@ -42,7 +42,7 @@
   text-align: left;
   color: rgb(15 23 42);
   background-color: rgb(241 245 249);
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.75rem;
   cursor: pointer;
   transition: background-color 0.15s, box-shadow 0.15s;
@@ -56,7 +56,8 @@
 .vselect.is-open .vselect__control {
   outline: none;
   background-color: white;
-  box-shadow: 0 0 0 4px rgb(59 130 246 / 0.2);
+  border-color: var(--foco, rgb(37 99 235));
+  box-shadow: none;
 }
 
 .vselect__label {
@@ -204,7 +205,7 @@
   font-weight: 500;
   color: rgb(15 23 42);
   background-color: rgb(241 245 249);
-  border: none;
+  border: 1px solid transparent;
   border-radius: 0.625rem;
 }
 
@@ -216,7 +217,8 @@
 .vselect__search:focus {
   outline: none;
   background-color: white;
-  box-shadow: 0 0 0 3px rgb(59 130 246 / 0.18);
+  border-color: var(--foco, rgb(37 99 235));
+  box-shadow: none;
 }
 
 .vselect__search-icon {

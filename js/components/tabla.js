@@ -24,6 +24,12 @@ var App = window.App || (window.App = {});
  * En los <th>: data-nosort hace lo mismo para esa columna. Las columnas sin
  * título (las de botones) se marcan solas.
  *
+ * En móvil cada fila se muestra como tarjeta (ver prepararTarjetas). En los
+ * <th>: data-principal elige la columna que hace de título (por defecto la
+ * primera), data-acciones la de botones (se detecta sola si se llama
+ * "Acciones" o es la última sin título) y data-ocultar-movil esconde esa
+ * columna en las tarjetas. data-dt-sin-tarjetas en la <table> lo desactiva.
+ *
  * Ordenar por número y no por texto: las celdas de importes, cantidades y
  * fechas llevan data-order con el valor crudo. DataTables lo detecta mirando
  * la primera fila, así que el atributo debe ir en todas las filas de esa
@@ -67,6 +73,8 @@ var App = window.App || (window.App = {});
   function iniciar(tabla) {
     if (tabla.dataset.dtListo === '1') return;
 
+    prepararTarjetas(tabla);
+
     var filas = tabla.querySelectorAll('tbody > tr').length;
     var largo = parseInt(tabla.dataset.dtLength, 10) || LARGO_POR_DEFECTO;
     // Con pocos registros el paginador y el selector de tamaño sobran
@@ -78,7 +86,7 @@ var App = window.App || (window.App = {});
       search: '',
       searchPlaceholder: tabla.dataset.dtBuscar || 'Buscar...',
       lengthMenu: '_MENU_ por página',
-      info: 'Mostrando <strong>_START_–_END_</strong> de <strong>_TOTAL_</strong>',
+      info: 'Mostrando <strong>_START_-_END_</strong> de <strong>_TOTAL_</strong>',
       infoEmpty: 'Sin registros',
       // DataTables ya mete un espacio antes de este texto al concatenarlo
       infoFiltered: '· filtrado de _MAX_',
@@ -109,6 +117,37 @@ var App = window.App || (window.App = {});
     if (clave && memoria[clave]) restaurar(api, memoria[clave]);
 
     instancias.push({ tabla: tabla, api: api, clave: clave });
+  }
+
+  /**
+   * Vista de tarjetas en móvil (ver tabla.css): cada celda lleva el título de
+   * su columna en data-label, la primera columna (o la marcada con
+   * data-principal) va como título de la tarjeta y la de botones arriba a la
+   * derecha. Se hace antes de iniciar DataTables, cuando todas las filas
+   * todavía están en el DOM.
+   */
+  function prepararTarjetas(tabla) {
+    if (tabla.hasAttribute('data-dt-sin-tarjetas')) return;
+    var ths = Array.prototype.slice.call(tabla.querySelectorAll('thead th'));
+    if (!ths.length) return;
+    var titulos = ths.map(function (th) { return th.textContent.trim(); });
+    var principal = ths.findIndex(function (th) { return th.hasAttribute('data-principal'); });
+    if (principal === -1) principal = 0;
+    var acciones = ths.findIndex(function (th, i) {
+      return th.hasAttribute('data-acciones') || /^acciones$/i.test(titulos[i]) || (i === ths.length - 1 && titulos[i] === '');
+    });
+    var ocultas = ths.map(function (th) { return th.hasAttribute('data-ocultar-movil'); });
+
+    tabla.classList.add('dt-tarjetas');
+    tabla.querySelectorAll('tbody > tr').forEach(function (tr) {
+      Array.prototype.forEach.call(tr.children, function (td, i) {
+        if (td.tagName !== 'TD') return;
+        td.setAttribute('data-label', titulos[i] || '');
+        if (i === principal) td.classList.add('dt-c-principal');
+        else if (i === acciones) td.classList.add('dt-c-acciones');
+        if (ocultas[i]) td.classList.add('dt-c-oculta');
+      });
+    });
   }
 
   function restaurar(api, est) {

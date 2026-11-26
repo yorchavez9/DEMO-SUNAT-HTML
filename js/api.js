@@ -1,8 +1,58 @@
 var App = window.App || (window.App = {});
 
 (function () {
-  // ─── API json.pe — consulta RUC / DNI ─────────────────
+  // ─── Consulta RUC / DNI ────────────────────────────────
+  // Con token de apisperu.com se consulta ahí primero (RUC y DNI) y, si falla,
+  // se usa api.json.pe como respaldo. Sin token de apisperu, solo api.json.pe.
   async function buscarDocumentoExterno(tipo, numero) {
+    var cfg = App.getConfig();
+    if (!cfg.apisperu_token && !cfg.jsonpe_token) {
+      throw new Error('Falta configurar el Token de apisperu.com o de api.json.pe en Configuración.');
+    }
+    if (cfg.apisperu_token) {
+      try {
+        return await consultarApisPeru(tipo, numero, cfg.apisperu_token);
+      } catch (e) {
+        if (!cfg.jsonpe_token) throw e;
+        try { return await consultarJsonPe(tipo, numero); } catch (e2) { throw e; }
+      }
+    }
+    return consultarJsonPe(tipo, numero);
+  }
+
+  // ─── apisperu.com — consulta RUC / DNI ────────────────
+  async function consultarApisPeru(tipo, numero, token) {
+    var esRuc = tipo === '6';
+    var url = 'https://dniruc.apisperu.com/api/v1/' + (esRuc ? 'ruc' : 'dni') + '/'
+      + encodeURIComponent(numero) + '?token=' + encodeURIComponent(token);
+
+    var res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    var json = await res.json().catch(function () { return {}; });
+
+    if (!res.ok || json.success === false || !(esRuc ? json.ruc : json.dni)) {
+      throw new Error(json.message || (esRuc ? 'No se encontró el RUC.' : 'No se encontró el DNI.'));
+    }
+
+    if (esRuc) {
+      var ubigeo = [json.distrito, json.provincia, json.departamento].filter(Boolean).join(' - ');
+      var direccion = [(json.direccion || '').trim(), ubigeo].filter(Boolean).join(' - ');
+      return {
+        success: true,
+        data: { tipo_doc: '6', num_doc: json.ruc, razon_social: json.razonSocial || '', direccion: direccion, fuente: 'SUNAT' },
+      };
+    }
+
+    var nombre = [json.apellidoPaterno, json.apellidoMaterno, json.nombres]
+      .filter(Boolean).join(' ').trim();
+
+    return {
+      success: true,
+      data: { tipo_doc: '1', num_doc: json.dni, razon_social: nombre, direccion: '', fuente: 'RENIEC' },
+    };
+  }
+
+  // ─── api.json.pe — consulta RUC / DNI ─────────────────
+  async function consultarJsonPe(tipo, numero) {
     var token = App.getConfig().jsonpe_token;
     if (!token) throw new Error('Falta configurar el Token de api.json.pe en Configuración.');
 
@@ -126,7 +176,13 @@ var App = window.App || (window.App = {});
 
   App.api = {
     // ─── Empresa (01. Configuración inicial) ───────────────────
-    getEmpresa: function () { return request('GET', '/empresa'); },
+    getEmpresa: function () {
+      return request('GET', '/empresa').then(function (res) {
+        // La tasa de IGV vigente (18%, 10.5% MYPE restaurantes, etc.) se usa en los totales estimados
+        if (res && res.data && res.data.tasa_igv_vigente != null && App.setTasaIgv) App.setTasaIgv(res.data.tasa_igv_vigente);
+        return res;
+      });
+    },
     actualizarEmpresa: function (data) { return request('PUT', '/empresa', data); },
     getCredenciales: function () { return request('GET', '/empresa/credenciales'); },
     listarPlanes: function () { return request('GET', '/planes'); },
@@ -166,6 +222,7 @@ var App = window.App || (window.App = {});
     listarNotasDebito: function (query) { return request('GET', '/notas-debito' + (query || '')); },
 
     crearGuia: function (data) { return request('POST', '/guias-remision', data); },
+    crearGuiaTransportista: function (data) { return request('POST', '/guias-remision-transportista', data); },
     listarGuias: function (query) { return request('GET', '/guias-remision' + (query || '')); },
 
     crearResumen: function (data) { return request('POST', '/resumenes', data); },

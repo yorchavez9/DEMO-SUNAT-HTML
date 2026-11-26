@@ -80,174 +80,292 @@ App.sunatUnitsSelectHTML = function (value, idx) {
     + '</select>';
 };
 
-// opts: { showDescuentos: false }
+// Etiquetas cortas del Cat. 07 para el select de cada fila
+var AFE_CORTO = {
+  '10': 'Gravado', '11': 'Grat. premio', '12': 'Grat. donación', '13': 'Grat. retiro',
+  '14': 'Grat. publicidad', '15': 'Grat. bonificación', '16': 'Grat. trabajadores', '17': 'IVAP',
+  '20': 'Exonerado', '21': 'Exon. gratuito', '30': 'Inafecto', '31': 'Inaf. bonificación',
+  '32': 'Inaf. retiro', '33': 'Inaf. muestras méd.', '34': 'Inaf. conv. colectivo', '35': 'Inaf. premio',
+  '36': 'Inaf. publicidad', '37': 'Inaf. gratuito', '40': 'Exportación',
+};
+
+/**
+ * Cálculo estimado de una línea. El precio unitario incluye IGV en gravados
+ * (10) e IVAP (17). En operaciones gratuitas el precio es el VALOR REFERENCIAL
+ * sin impuestos y la línea no se cobra. La API recalcula todo al emitir.
+ */
+App.calcItem = function (it, conDescuento) {
+  var c = parseFloat(it.cantidad) || 0;
+  var p = parseFloat(it.precio_unitario) || 0;
+  var d = conDescuento ? (parseFloat(it.descuento_monto) || 0) : 0;
+  var afe = it.tip_afe_igv || '10';
+  var icbper = (parseFloat(it.factor_icbper) || 0) * c;
+  var r = { afe: afe, base: 0, igv: 0, total: 0, gratuito: 0, icbper: icbper, descuento: 0 };
+
+  if (App.esAfectacionGratuita(afe)) {
+    r.gratuito = p * c;
+    r.total = icbper;
+    return r;
+  }
+  var tasa = afe === '17' ? 0.04 : afe === '10' ? App.getTasaIgv() / 100 : 0;
+  r.descuento = d;
+  r.base = Math.max(0, (p / (1 + tasa)) * c - d);
+  r.igv = r.base * tasa;
+  r.total = r.base + r.igv + icbper;
+  return r;
+};
+
+App.calcItems = function (items, conDescuento) {
+  return items.reduce(function (acc, it) {
+    var r = App.calcItem(it, conDescuento);
+    if (r.afe === '10') acc.gravado += r.base;
+    else if (r.afe === '17') acc.ivap += r.base;
+    else if (r.afe === '20') acc.exonerado += r.base;
+    else if (r.afe === '30') acc.inafecto += r.base;
+    else if (r.afe === '40') acc.exportacion += r.base;
+    acc.gratuito += r.gratuito;
+    acc.igv += r.igv;
+    acc.icbper += r.icbper;
+    acc.descuentos += r.descuento;
+    acc.total += r.total;
+    if (parseFloat(it.porcentaje_isc) > 0) acc.conIsc = true;
+    return acc;
+  }, { gravado: 0, ivap: 0, exonerado: 0, inafecto: 0, exportacion: 0, gratuito: 0, igv: 0, icbper: 0, descuentos: 0, total: 0, conIsc: false });
+};
+
+/**
+ * Convierte las filas del formulario al formato de la API:
+ *  - gratuitas → precio_unitario 0 + mto_valor_unitario (y porcentaje_igv si es gravada)
+ *  - IVAP → porcentaje_igv 4
+ *  - descuento por línea → descuentos [{ cod_tipo '00' }]
+ *  - ISC / ICBPER solo si tienen valor
+ */
+App.itemsToPayload = function (items, conDescuento) {
+  var tasa = App.getTasaIgv();
+  return items.map(function (it) {
+    var afe = it.tip_afe_igv || '10';
+    var out = {
+      codigo: it.codigo || undefined,
+      cod_producto_sunat: it.cod_producto_sunat || undefined,
+      descripcion: it.descripcion,
+      unidad: it.unidad || 'NIU',
+      cantidad: parseFloat(it.cantidad),
+      precio_unitario: parseFloat(it.precio_unitario),
+      tip_afe_igv: afe,
+    };
+    if (App.esAfectacionGratuita(afe)) {
+      out.mto_valor_unitario = parseFloat(it.precio_unitario);
+      out.precio_unitario = 0;
+      if (['11', '12', '13', '14', '15', '16'].indexOf(afe) !== -1) out.porcentaje_igv = tasa;
+    }
+    if (afe === '17') out.porcentaje_igv = 4;
+
+    var icb = parseFloat(it.factor_icbper);
+    if (icb > 0) out.factor_icbper = icb;
+
+    var isc = parseFloat(it.porcentaje_isc);
+    if (isc > 0) {
+      out.porcentaje_isc = isc;
+      out.tip_sis_isc = it.tip_sis_isc || '01';
+    }
+
+    var desc = conDescuento && !App.esAfectacionGratuita(afe) ? (parseFloat(it.descuento_monto) || 0) : 0;
+    if (desc > 0) out.descuentos = [{ cod_tipo: '00', monto: Math.round(desc * 100) / 100 }];
+
+    Object.keys(out).forEach(function (k) { if (out[k] === undefined) delete out[k]; });
+    return out;
+  });
+};
+
+/** Valida las filas; devuelve un mensaje de error o null. */
+App.validarItems = function (items) {
+  if (items.length === 0) return 'Agrega al menos un producto.';
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    if (!String(it.descripcion || '').trim()) return 'El ítem ' + (i + 1) + ' no tiene descripción.';
+    if (!(parseFloat(it.cantidad) > 0)) return 'La cantidad del ítem ' + (i + 1) + ' debe ser mayor a 0.';
+    if (!(parseFloat(it.precio_unitario) > 0)) {
+      return App.esAfectacionGratuita(it.tip_afe_igv || '10')
+        ? 'El ítem gratuito ' + (i + 1) + ' necesita su valor referencial.'
+        : 'El precio del ítem ' + (i + 1) + ' debe ser mayor a 0.';
+    }
+    if (it.cod_producto_sunat && !/^\d{8}$/.test(it.cod_producto_sunat)) return 'El código SUNAT del ítem ' + (i + 1) + ' debe tener 8 dígitos.';
+  }
+  return null;
+};
+
+function itemsSummaryHTML(t, simbolo) {
+  var tasa = App.getTasaIgv();
+  function fila(label, v, color) {
+    if (!(v > 0.0001)) return '';
+    return '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; gap: 1rem;">'
+      + '<span style="color: rgb(71 85 105); font-weight: 500;">' + label + '</span>'
+      + '<span style="font-weight: 600;' + (color ? ' color: ' + color + ';' : '') + '">' + simbolo + ' ' + v.toFixed(2) + '</span></div>';
+  }
+  return '<div style="width: 100%; max-width: 22rem; background: rgb(248 250 252); border-radius: 0.75rem; padding: 1rem; font-size: 0.875rem;">'
+    + fila('Op. Gravadas:', t.gravado)
+    + fila('Op. IVAP:', t.ivap)
+    + fila('Op. Exoneradas:', t.exonerado)
+    + fila('Op. Inafectas:', t.inafecto)
+    + fila('Op. Exportación:', t.exportacion)
+    + fila('Op. Gratuitas (no se cobran):', t.gratuito, 'rgb(100 116 139)')
+    + fila('Descuentos por ítem:', t.descuentos, 'rgb(234 88 12)')
+    + fila('IGV (' + tasa + '%)' + (t.ivap > 0 ? ' / IVAP (4%)' : '') + ':', t.igv)
+    + fila('ICBPER:', t.icbper)
+    + '<div style="display: flex; justify-content: space-between; padding-top: 0.75rem; margin-top: 0.5rem; font-size: 1.125rem;"><span style="font-weight: 800; color: rgb(15 23 42);">TOTAL ítems:</span><span style="font-weight: 800; color: rgb(37 99 235);">' + simbolo + ' ' + t.total.toFixed(2) + '</span></div>'
+    + (t.conIsc ? '<p style="font-size: 0.75rem; color: rgb(100 116 139); margin-top: 0.5rem;">Hay ítems con ISC: la API calcula su monto al emitir.</p>' : '')
+    + '</div>';
+}
+
+// opts: { showDescuentos: false, onChange: fn }
 App.itemsTableHTML = function (items, moneda, opts) {
   moneda = moneda || 'PEN';
   opts = opts || {};
   var showDescuentos = !!opts.showDescuentos;
-  var simbolo = moneda === 'USD' ? '$' : moneda === 'EUR' ? '€' : 'S/';
+  var simbolo = App.simboloMoneda(moneda);
+  var nCols = showDescuentos ? 8 : 7;
 
   if (items.length === 0) {
     return '<div style="text-align: center; padding: 2.5rem 0; color: rgb(148 163 184); background: rgb(248 250 252); border-radius: 0.75rem; font-weight: 500;">'
       + 'Sin productos. Haz clic en "Agregar producto" arriba.</div>';
   }
 
-  // El descuento (cod_tipo "00") se aplica sobre la BASE sin IGV.
-  // precio_unitario viene con IGV → base = precio / 1.18
-  var totales = items.reduce(function (acc, it) {
-    var c   = parseFloat(it.cantidad) || 0;
-    var p   = parseFloat(it.precio_unitario) || 0;
-    var d   = showDescuentos ? (parseFloat(it.descuento_monto) || 0) : 0;
-    var afe = it.tip_afe_igv || '10';
-    if (afe === '10') {
-      var netBase = Math.max(0, (p / 1.18) * c - d);
-      acc.baseGravada += netBase;
-      acc.igv         += netBase * 0.18;
-      acc.subtotal    += netBase * 1.18;
-    } else {
-      var net = Math.max(0, p * c - d);
-      acc.baseNoGravada += net;
-      acc.subtotal      += net;
-    }
-    return acc;
-  }, { subtotal: 0, baseGravada: 0, baseNoGravada: 0, igv: 0 });
-
   var rows = items.map(function (it, idx) {
-    var c   = parseFloat(it.cantidad) || 0;
-    var p   = parseFloat(it.precio_unitario) || 0;
-    var d   = showDescuentos ? (parseFloat(it.descuento_monto) || 0) : 0;
     var afe = it.tip_afe_igv || '10';
-    var total = afe === '10'
-      ? Math.max(0, (p / 1.18) * c - d) * 1.18
-      : Math.max(0, p * c - d);
+    var gratuito = App.esAfectacionGratuita(afe);
+    var r = App.calcItem(it, showDescuentos);
+    var extras = [];
+    if (it.cod_producto_sunat) extras.push('SUNAT ' + it.cod_producto_sunat);
+    if (parseFloat(it.factor_icbper) > 0) extras.push('ICBPER');
+    if (parseFloat(it.porcentaje_isc) > 0) extras.push('ISC ' + it.porcentaje_isc + '%');
+
     return ''
       + '<tr>'
       + '<td>'
         + '<input class="input-inline" data-field="descripcion" data-idx="' + idx + '" value="' + App.escapeHtml(it.descripcion || '') + '" />'
-        + (it.codigo ? '<div class="text-xs font-semibold" style="padding: 0 0.5rem; margin-top: 0.125rem; color: rgb(148 163 184);">' + App.escapeHtml(it.codigo) + '</div>' : '')
+        + ((it.codigo || extras.length)
+          ? '<div class="text-xs font-semibold" style="padding: 0 0.5rem; margin-top: 0.125rem; color: rgb(148 163 184);">'
+            + App.escapeHtml([it.codigo].concat(extras).filter(Boolean).join(' · ')) + '</div>'
+          : '')
       + '</td>'
       + '<td>' + App.sunatUnitsSelectHTML(it.unidad, idx) + '</td>'
       + '<td><input type="number" min="0" step="any" class="input-inline text-right" data-field="cantidad" data-idx="' + idx + '" value="' + App.escapeHtml(it.cantidad == null ? '' : String(it.cantidad)) + '" /></td>'
-      + '<td><input type="number" min="0" step="any" class="input-inline text-right" data-field="precio_unitario" data-idx="' + idx + '" value="' + App.escapeHtml(it.precio_unitario == null ? '' : String(it.precio_unitario)) + '" /></td>'
-      + '<td><select class="input-inline text-xs" data-field="tip_afe_igv" data-idx="' + idx + '">'
-        + '<option value="10"' + (it.tip_afe_igv === '10' ? ' selected' : '') + '>Gravado</option>'
-        + '<option value="20"' + (it.tip_afe_igv === '20' ? ' selected' : '') + '>Exonerado</option>'
-        + '<option value="30"' + (it.tip_afe_igv === '30' ? ' selected' : '') + '>Inafecto</option>'
-        + '<option value="40"' + (it.tip_afe_igv === '40' ? ' selected' : '') + '>Exportación</option>'
+      + '<td><input type="number" min="0" step="any" class="input-inline text-right" data-field="precio_unitario" data-idx="' + idx + '" value="' + App.escapeHtml(it.precio_unitario == null ? '' : String(it.precio_unitario)) + '" />'
+        + (gratuito ? '<div class="text-xs" style="padding: 0 0.5rem; color: rgb(100 116 139);">Valor ref. s/IGV</div>' : '')
+      + '</td>'
+      + '<td><select class="input-inline text-xs" data-field="tip_afe_igv" data-idx="' + idx + '" title="Cat. 07 - Afectación del IGV">'
+        + App.CAT07_AFECTACION.map(function (a) {
+            return '<option value="' + a.cod + '"' + (a.cod === afe ? ' selected' : '') + ' title="' + App.escapeHtml(a.desc) + '">' + a.cod + ' ' + AFE_CORTO[a.cod] + '</option>';
+          }).join('')
       + '</select></td>'
       + (showDescuentos
-        ? '<td><input type="number" min="0" step="0.01" class="input-inline text-right" style="color: rgb(234 88 12);" data-field="descuento_monto" data-idx="' + idx + '" value="' + (it.descuento_monto != null ? App.escapeHtml(String(it.descuento_monto)) : '') + '" placeholder="0.00" /></td>'
+        ? '<td><input type="number" min="0" step="0.01" class="input-inline text-right" style="color: rgb(234 88 12);" data-field="descuento_monto" data-idx="' + idx + '" value="' + (it.descuento_monto != null ? App.escapeHtml(String(it.descuento_monto)) : '') + '" placeholder="0.00"' + (gratuito ? ' disabled' : '') + ' /></td>'
         : '')
-      + '<td class="text-right font-bold" data-total style="color: rgb(15 23 42);">' + simbolo + ' ' + total.toFixed(2) + '</td>'
-      + '<td><button type="button" data-remove="' + idx + '" style="color: rgb(239 68 68); padding: 0.25rem; border-radius: 0.375rem; background: transparent; border: none; cursor: pointer;">'
-        + '<i data-lucide="x" class="w-4 h-4"></i></button></td>'
-      + '</tr>';
+      + '<td class="text-right font-bold" data-total style="color: rgb(15 23 42);">'
+        + (gratuito ? '<span style="color: rgb(100 116 139); font-weight: 600;">Gratuito</span>' : simbolo + ' ' + r.total.toFixed(2))
+      + '</td>'
+      + '<td style="white-space: nowrap;">'
+        + '<button type="button" data-more="' + idx + '" title="Código SUNAT, ISC, ICBPER" style="color: ' + (it._open || extras.length ? 'rgb(37 99 235)' : 'rgb(100 116 139)') + '; padding: 0.25rem; border-radius: 0.375rem; background: transparent; border: none; cursor: pointer;">'
+          + '<i data-lucide="sliders-horizontal" class="w-4 h-4"></i></button>'
+        + '<button type="button" data-remove="' + idx + '" style="color: rgb(239 68 68); padding: 0.25rem; border-radius: 0.375rem; background: transparent; border: none; cursor: pointer;">'
+          + '<i data-lucide="x" class="w-4 h-4"></i></button>'
+      + '</td>'
+      + '</tr>'
+      + (it._open
+        ? '<tr data-detail><td colspan="' + nCols + '" style="background: rgb(248 250 252);">'
+            + '<div style="display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; padding: 0.25rem 0.25rem 0.5rem;">'
+              + '<div style="width: 9rem;"><label class="label">Código SUNAT (Cat. 25)</label>'
+                + '<input class="input font-mono" data-field="cod_producto_sunat" data-idx="' + idx + '" value="' + App.escapeHtml(it.cod_producto_sunat || '') + '" maxlength="8" placeholder="78181500" /></div>'
+              + '<div style="width: 9rem;"><label class="label">ICBPER x und (S/)</label>'
+                + '<input type="number" min="0" step="0.01" class="input text-right" data-field="factor_icbper" data-idx="' + idx + '" value="' + App.escapeHtml(it.factor_icbper != null ? String(it.factor_icbper) : '') + '" placeholder="0.50" /></div>'
+              + '<div style="width: 12rem;"><label class="label">Sistema ISC (Cat. 08)</label>'
+                + '<select class="input" data-field="tip_sis_isc" data-idx="' + idx + '">'
+                  + App.CAT08_SISTEMA_ISC.map(function (s) { return '<option value="' + s.cod + '"' + ((it.tip_sis_isc || '01') === s.cod ? ' selected' : '') + '>' + s.cod + ' - ' + s.desc + '</option>'; }).join('')
+                + '</select></div>'
+              + '<div style="width: 7rem;"><label class="label">ISC (%)</label>'
+                + '<input type="number" min="0" step="0.01" class="input text-right" data-field="porcentaje_isc" data-idx="' + idx + '" value="' + App.escapeHtml(it.porcentaje_isc != null ? String(it.porcentaje_isc) : '') + '" placeholder="0" /></div>'
+            + '</div>'
+          + '</td></tr>'
+        : '');
   }).join('');
-
-  var summary = '<div style="width: 100%; max-width: 20rem; background: rgb(248 250 252); border-radius: 0.75rem; padding: 1rem; font-size: 0.875rem;">'
-    + (totales.baseGravada > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">Op. Gravadas:</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.baseGravada.toFixed(2) + '</span></div>' : '')
-    + (totales.baseNoGravada > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">Op. Exoneradas/Inafectas:</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.baseNoGravada.toFixed(2) + '</span></div>' : '')
-    + (totales.igv > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">IGV (18%):</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.igv.toFixed(2) + '</span></div>' : '')
-    + '<div style="display: flex; justify-content: space-between; padding-top: 0.75rem; margin-top: 0.5rem; border-top: 1px solid rgb(226 232 240); font-size: 1.125rem;"><span style="font-weight: 800; color: rgb(15 23 42);">TOTAL ítems:</span><span style="font-weight: 800; color: rgb(37 99 235);">' + simbolo + ' ' + totales.subtotal.toFixed(2) + '</span></div>'
-    + '</div>';
 
   return ''
     + '<div class="table-wrap">'
-      + '<table class="table-std" style="min-width: 700px;">'
+      + '<table class="table-std" style="min-width: 760px;">'
         + '<thead><tr>'
           + '<th>Descripción</th><th style="width: 8rem;">Und</th>'
           + '<th style="width: 6rem; text-align: right;">Cantidad</th>'
-          + '<th style="width: 7rem; text-align: right;">Precio Unit.</th>'
-          + '<th style="width: 7rem;">IGV</th>'
+          + '<th style="width: 7rem; text-align: right;" title="Con IGV. En gratuitas: valor referencial sin IGV">Precio Unit.</th>'
+          + '<th style="width: 9rem;">Afectación</th>'
           + (showDescuentos ? '<th style="width: 6rem; text-align: right; color: rgb(234 88 12);" title="Descuento sobre el valor base sin IGV">Desc. (s/IGV)</th>' : '')
           + '<th style="width: 7rem; text-align: right;">Total</th>'
-          + '<th style="width: 3rem;"></th>'
+          + '<th style="width: 4.5rem;"></th>'
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
       + '</table>'
     + '</div>'
-    + '<div style="margin-top: 1.25rem; display: flex; justify-content: flex-end;">' + summary + '</div>';
+    + '<div data-summary style="margin-top: 1.25rem; display: flex; justify-content: flex-end;">' + itemsSummaryHTML(App.calcItems(items, showDescuentos), simbolo) + '</div>';
 };
 
-// opts: { showDescuentos: false }
+// opts: { showDescuentos: false, onChange: fn }
 App.bindItemsTable = function (container, getItems, setItems, moneda, opts) {
   moneda = moneda || 'PEN';
   opts = opts || {};
   var showDescuentos = !!opts.showDescuentos;
-  var simbolo = moneda === 'USD' ? '$' : moneda === 'EUR' ? '€' : 'S/';
+  var simbolo = App.simboloMoneda(moneda);
+  var onChange = opts.onChange || function () {};
 
   function fullRefresh() {
     container.innerHTML = App.itemsTableHTML(getItems(), moneda, opts);
     App.refreshIcons();
     attach();
+    onChange();
   }
 
   function updateLiveTotals() {
     var items = getItems();
-    var totales = items.reduce(function (acc, it) {
-      var c   = parseFloat(it.cantidad) || 0;
-      var p   = parseFloat(it.precio_unitario) || 0;
-      var d   = showDescuentos ? (parseFloat(it.descuento_monto) || 0) : 0;
-      var afe = it.tip_afe_igv || '10';
-      if (afe === '10') {
-        var netBase = Math.max(0, (p / 1.18) * c - d);
-        acc.baseGravada += netBase;
-        acc.igv         += netBase * 0.18;
-        acc.subtotal    += netBase * 1.18;
-      } else {
-        var net = Math.max(0, p * c - d);
-        acc.baseNoGravada += net;
-        acc.subtotal      += net;
-      }
-      return acc;
-    }, { subtotal: 0, baseGravada: 0, baseNoGravada: 0, igv: 0 });
-
-    var rows = container.querySelectorAll('tbody tr');
-    items.forEach(function (it, idx) {
-      var row = rows[idx];
-      if (!row) return;
-      var c   = parseFloat(it.cantidad) || 0;
-      var p   = parseFloat(it.precio_unitario) || 0;
-      var d   = showDescuentos ? (parseFloat(it.descuento_monto) || 0) : 0;
-      var afe = it.tip_afe_igv || '10';
-      var rowTotal = afe === '10'
-        ? Math.max(0, (p / 1.18) * c - d) * 1.18
-        : Math.max(0, p * c - d);
-      var cell = row.querySelector('[data-total]');
-      if (cell) cell.textContent = simbolo + ' ' + rowTotal.toFixed(2);
+    container.querySelectorAll('[data-total]').forEach(function (cell, idx) {
+      var it = items[idx];
+      if (!it || App.esAfectacionGratuita(it.tip_afe_igv || '10')) return;
+      cell.textContent = simbolo + ' ' + App.calcItem(it, showDescuentos).total.toFixed(2);
     });
+    var summary = container.querySelector('[data-summary]');
+    if (summary) summary.innerHTML = itemsSummaryHTML(App.calcItems(items, showDescuentos), simbolo);
+    onChange();
+  }
 
-    var summaryWrap = container.querySelector(':scope > div:last-child');
-    if (summaryWrap) {
-      summaryWrap.innerHTML = ''
-        + '<div style="width: 100%; max-width: 20rem; background: rgb(248 250 252); border-radius: 0.75rem; padding: 1rem; font-size: 0.875rem;">'
-        + (totales.baseGravada > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">Op. Gravadas:</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.baseGravada.toFixed(2) + '</span></div>' : '')
-        + (totales.baseNoGravada > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">Op. Exoneradas/Inafectas:</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.baseNoGravada.toFixed(2) + '</span></div>' : '')
-        + (totales.igv > 0 ? '<div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;"><span style="color: rgb(71 85 105); font-weight: 500;">IGV (18%):</span><span style="font-weight: 600;">' + simbolo + ' ' + totales.igv.toFixed(2) + '</span></div>' : '')
-        + '<div style="display: flex; justify-content: space-between; padding-top: 0.75rem; margin-top: 0.5rem; border-top: 1px solid rgb(226 232 240); font-size: 1.125rem;"><span style="font-weight: 800; color: rgb(15 23 42);">TOTAL ítems:</span><span style="font-weight: 800; color: rgb(37 99 235);">' + simbolo + ' ' + totales.subtotal.toFixed(2) + '</span></div>'
-        + '</div>';
-    }
+  function setField(el, value) {
+    var idx = parseInt(el.dataset.idx, 10);
+    var items = getItems();
+    var patch = {};
+    patch[el.dataset.field] = value;
+    items[idx] = Object.assign({}, items[idx], patch);
+    setItems(items);
   }
 
   function attach() {
     container.querySelectorAll('[data-field]').forEach(function (el) {
+      var f = el.dataset.field;
+      if (el.tagName === 'SELECT') {
+        el.addEventListener('change', function () {
+          setField(el, el.value);
+          if (f === 'tip_afe_igv') fullRefresh();
+        });
+        return;
+      }
       el.addEventListener('input', function () {
-        var idx = parseInt(el.dataset.idx, 10);
-        var field = el.dataset.field;
-        var items = getItems();
-        items[idx] = Object.assign({}, items[idx], { [field]: el.value });
-        setItems(items);
-        if (['cantidad', 'precio_unitario', 'descuento_monto'].includes(field)) updateLiveTotals();
+        setField(el, el.value);
+        if (['cantidad', 'precio_unitario', 'descuento_monto', 'factor_icbper', 'porcentaje_isc'].indexOf(f) !== -1) updateLiveTotals();
       });
-      el.addEventListener('change', function () {
-        var f = el.dataset.field;
-        if (f === 'tip_afe_igv' || f === 'unidad') {
-          var idx = parseInt(el.dataset.idx, 10);
-          var items = getItems();
-          items[idx] = Object.assign({}, items[idx], { [f]: el.value });
-          setItems(items);
-          if (f === 'tip_afe_igv') updateLiveTotals();
-        }
+    });
+
+    container.querySelectorAll('[data-more]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = parseInt(btn.dataset.more, 10);
+        var items = getItems();
+        items[idx] = Object.assign({}, items[idx], { _open: !items[idx]._open });
+        setItems(items);
+        fullRefresh();
       });
     });
 

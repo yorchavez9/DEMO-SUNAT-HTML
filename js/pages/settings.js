@@ -251,10 +251,15 @@ var App = window.App || (window.App = {});
             + this._campo('X-Api-Secret', '<input id="s-api-secret" type="password" class="input font-mono" value="' + App.escapeHtml(c.api_secret || '') + '" placeholder="Tu api_secret" />')
           + '</div>'
 
-          + '<div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid rgb(241 245 249);">'
+          + '<div style="margin-top: 1.25rem; padding-top: 1.25rem; ">'
             + this._campo('Token de api.json.pe <span style="color: rgb(148 163 184); font-weight: 400;">(consulta RUC / DNI)</span>',
                 '<input id="s-jsonpe-token" type="password" class="input font-mono" value="' + App.escapeHtml(c.jsonpe_token || '') + '" placeholder="Bearer token de api.json.pe" />',
                 'Se usa para autocompletar clientes y proveedores desde SUNAT y RENIEC.')
+            + '<div style="margin-top: 0.875rem;">'
+              + this._campo('Token de apisperu.com <span style="color: rgb(148 163 184); font-weight: 400;">(consulta RUC / DNI)</span>',
+                  '<input id="s-apisperu-token" type="password" class="input font-mono" value="' + App.escapeHtml(c.apisperu_token || '') + '" placeholder="Token de dniruc.apisperu.com" />',
+                  'Si lo configuras, los RUC y DNI se consultan primero en apisperu.com; si falla, se usa api.json.pe como respaldo.')
+            + '</div>'
           + '</div>'
 
           + '<div class="cfg-acciones" style="margin-top: 1.25rem; align-items: center;">'
@@ -284,8 +289,8 @@ var App = window.App || (window.App = {});
               + '<i data-lucide="check-circle-2" class="w-5 h-5" style="color: ' + OK + ';"></i> Conexión exitosa'
             + '</div>'
             + '<div style="margin-top: 0.625rem; font-size: 0.8125rem; color: ' + TEXTO2 + '; line-height: 1.7;">'
-              + '<div><strong style="color: ' + TEXTO + ';">' + App.escapeHtml(primero(e, ['razon_social', 'nombre_comercial']) || '—') + '</strong></div>'
-              + '<div>RUC ' + App.escapeHtml(e.ruc || '—') + ' · Plan ' + App.escapeHtml(unir(e.plan) || '—') + ' · Entorno ' + App.escapeHtml(e.entorno || '—') + '</div>'
+              + '<div><strong style="color: ' + TEXTO + ';">' + App.escapeHtml(primero(e, ['razon_social', 'nombre_comercial']) || '-') + '</strong></div>'
+              + '<div>RUC ' + App.escapeHtml(e.ruc || '-') + ' · Plan ' + App.escapeHtml(unir(e.plan) || '-') + ' · Entorno ' + App.escapeHtml(e.entorno || '-') + '</div>'
             + '</div>'
             + '<div class="cfg-acciones" style="margin-top: 0.875rem;">'
               + '<button id="s-ir-empresa" class="btn-primary text-sm">Ver datos de mi empresa <i data-lucide="arrow-right" class="w-4 h-4"></i></button>'
@@ -341,7 +346,7 @@ var App = window.App || (window.App = {});
     /** Cabecera con logo, identidad y los indicadores del plan/régimen. */
     _perfilHTML(e) {
       var logo = e._logo;
-      var regimen = REGIMENES[e.tax_regime] || e.tax_regime || '—';
+      var regimen = REGIMENES[e.tax_regime] || e.tax_regime || '-';
       var esProduccion = String(e.entorno).toLowerCase() === 'production';
 
       /** Etiqueta neutra; el estado se distingue por un punto, no por el fondo. */
@@ -357,7 +362,7 @@ var App = window.App || (window.App = {});
       function dato(label, valor) {
         return '<div style="padding: 0.5rem 0.75rem; background: ' + SUPERFICIE + '; border-radius: 0.625rem;">'
           + '<div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: ' + TENUE + ';">' + label + '</div>'
-          + '<div style="font-weight: 700; font-size: 0.8125rem; margin-top: 0.125rem; color: ' + TEXTO + '; overflow: hidden; text-overflow: ellipsis;">' + App.escapeHtml(valor || '—') + '</div>'
+          + '<div style="font-weight: 700; font-size: 0.8125rem; margin-top: 0.125rem; color: ' + TEXTO + '; overflow: hidden; text-overflow: ellipsis;">' + App.escapeHtml(valor || '-') + '</div>'
           + '</div>';
       }
 
@@ -371,7 +376,7 @@ var App = window.App || (window.App = {});
             + '<div style="flex: 1; min-width: 12rem;">'
               + '<div style="font-weight: 800; font-size: 1.0625rem; color: ' + TEXTO + '; letter-spacing: -0.02em; line-height: 1.3;">'
                 + App.escapeHtml(primero(e, ['razon_social', 'nombre_comercial']) || 'Mi empresa') + '</div>'
-              + '<div class="font-mono text-xs" style="color: rgb(100 116 139); margin-top: 0.125rem;">RUC ' + App.escapeHtml(e.ruc || '—') + '</div>'
+              + '<div class="font-mono text-xs" style="color: rgb(100 116 139); margin-top: 0.125rem;">RUC ' + App.escapeHtml(e.ruc || '-') + '</div>'
               + '<div style="display: flex; gap: 0.375rem; flex-wrap: wrap; margin-top: 0.5rem;">'
                 + chip(esProduccion ? 'Producción' : 'Beta / pruebas', esProduccion ? OK : TENUE)
                 + (e.plan ? chip('Plan ' + unir(e.plan), null) : '')
@@ -380,7 +385,7 @@ var App = window.App || (window.App = {});
           + '</div>'
           + '<div class="cfg-stats" style="margin-top: 1rem;">'
             + dato('Régimen', regimen)
-            + dato('IGV vigente', e.tasa_igv_vigente != null ? e.tasa_igv_vigente + '%' : '—')
+            + dato('IGV vigente', e.tasa_igv_vigente != null ? e.tasa_igv_vigente + '%' : '-')
             + dato('Ubigeo', e.ubigeo)
             + dato('Distrito', e.distrito)
             + dato('Entorno', e.entorno)
@@ -550,6 +555,14 @@ var App = window.App || (window.App = {});
               + '<button id="s-importar" class="btn-secondary"><i data-lucide="upload" class="w-4 h-4"></i> Importar JSON</button>'
               + '<input id="s-archivo" type="file" accept="application/json,.json" style="display: none;" />'
             + '</div>'
+            + '<div style="margin-top: 1rem; padding-top: 1rem; ">'
+              + '<p class="text-xs" style="color: rgb(71 85 105); line-height: 1.6; margin-bottom: 0.75rem;">'
+                + '<strong>Catálogo de ejemplo:</strong> ' + App.DB.totalCatalogoEjemplo().productos + ' productos con stock en '
+                + App.DB.totalCatalogoEjemplo().categorias + ' categorías (gravados, exonerados, inafectos, exportación, IVAP, ISC, ICBPER, gratuitos, '
+                + 'combustibles con percepción y servicios con detracción). Solo agrega lo que te falte; no toca tus productos.'
+              + '</p>'
+              + '<button id="s-catalogo" class="btn-secondary"><i data-lucide="package-plus" class="w-4 h-4"></i> Cargar catálogo de ejemplo</button>'
+            + '</div>'
           + '</div>'
         + '</div>'
 
@@ -611,7 +624,8 @@ var App = window.App || (window.App = {});
       var c = this.container;
 
       [['#s-base-url', 'base_url'], ['#s-api-key', 'api_key'],
-       ['#s-api-secret', 'api_secret'], ['#s-jsonpe-token', 'jsonpe_token']].forEach(function (par) {
+       ['#s-api-secret', 'api_secret'], ['#s-jsonpe-token', 'jsonpe_token'],
+       ['#s-apisperu-token', 'apisperu_token']].forEach(function (par) {
         var el = c.querySelector(par[0]);
         if (!el) return;
         el.addEventListener('input', function (e) {
@@ -692,6 +706,12 @@ var App = window.App || (window.App = {});
         archivo.value = '';
       });
 
+      c.querySelector('#s-catalogo').addEventListener('click', function () {
+        var r = App.DB.cargarCatalogoEjemplo();
+        self._msg('datosMsg', 'ok', r.productos + r.categorias > 0
+          ? 'Se agregaron ' + r.productos + ' productos (con stock) y ' + r.categorias + ' categorías del catálogo de ejemplo.'
+          : 'Ya tienes todo el catálogo de ejemplo: no faltaba nada.');
+      });
       c.querySelector('#s-borrar-datos').addEventListener('click', function () { self._borrarDatos(); });
       c.querySelector('#s-borrar-todo').addEventListener('click', function () { self._restablecerTodo(); });
     }
@@ -940,7 +960,7 @@ var App = window.App || (window.App = {});
       )) return;
       if (!window.confirm('Última confirmación: ¿borrar todo y volver al registro inicial?')) return;
 
-      App.DB.borrarDatos();
+      App.DB.borrarDatos({ comoNuevo: true });
       App.borrarCuenta();
       window.location.hash = '#/registro';
       window.location.reload();

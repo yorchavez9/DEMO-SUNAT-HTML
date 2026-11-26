@@ -16,7 +16,7 @@ App.modalHTML = function (opts) {
   return ''
     + '<div data-modal-overlay class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgb(15 23 42 / 0.5);">'
       + '<div data-modal-box class="bg-white rounded-xl w-full" style="max-width: ' + ancho + '; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);">'
-        + '<div style="padding: 1.125rem 1.25rem; border-bottom: 1px solid rgb(241 245 249); display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;">'
+        + '<div style="padding: 1.125rem 1.25rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;">'
           + '<div>'
             + '<h2 class="section-title" style="margin-bottom: 0;">'
               + (opts.icono ? '<i data-lucide="' + opts.icono + '" class="w-5 h-5"></i>' : '')
@@ -30,7 +30,7 @@ App.modalHTML = function (opts) {
         + '</div>'
         + '<div style="padding: 1.25rem; overflow-y: auto; flex: 1;">' + opts.cuerpo + '</div>'
         + (opts.footer
-          ? '<div style="padding: 1rem 1.25rem; border-top: 1px solid rgb(241 245 249); display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">' + opts.footer + '</div>'
+          ? '<div style="padding: 1rem 1.25rem; display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">' + opts.footer + '</div>'
           : '')
       + '</div>'
     + '</div>';

@@ -108,6 +108,25 @@
     router.navigate('/login');
   }
 
+  /** Usuario de la sesión: va en la barra superior, a la derecha. */
+  function usuarioHTML() {
+    var s = App.getSession();
+    if (!s) return App.temaBotonHTML('btn-menu');
+    var nombre = s.nombre || s.usuario || '';
+    return ''
+      + '<div class="app-topbar-usuario">'
+        + App.temaBotonHTML('btn-menu')
+        + '<span class="app-topbar-avatar" aria-hidden="true">' + App.escapeHtml((s.usuario || nombre).substring(0, 2).toUpperCase()) + '</span>'
+        + '<span class="app-topbar-datos">'
+          + '<span class="app-topbar-usuario-nombre">' + App.escapeHtml(nombre) + '</span>'
+          + '<span class="app-topbar-usuario-login">@' + App.escapeHtml(s.usuario || '') + '</span>'
+        + '</span>'
+        + '<button id="btn-logout" type="button" class="btn-menu" title="Cerrar sesión" aria-label="Cerrar sesión">'
+          + '<i data-lucide="log-out" class="w-4 h-4"></i>'
+        + '</button>'
+      + '</div>';
+  }
+
   function renderShell(currentPath) {
     var marca = App.branding();
     root.innerHTML = ''
@@ -131,7 +150,7 @@
               + '</span>'
               + '<span id="marca-nombre" class="app-topbar-nombre">' + App.escapeHtml(marca.nombre) + '</span>'
             + '</div>'
-            + '<span class="app-topbar-hueco" aria-hidden="true"></span>'
+            + usuarioHTML()
           + '</header>'
           + '<main class="app-main">'
             + '<div class="app-main-interior">'
@@ -152,12 +171,13 @@
         toggleSidebar(false);
       },
       onClose: function () { toggleSidebar(false); },
-      onLogout: doLogout,
       onCollapseDesktop: function () { toggleSidebarDesktop(true); },
     });
     sidebar.render(document.getElementById('sidebar-content'));
 
     document.getElementById('btn-open-sidebar').addEventListener('click', function () { toggleSidebar(true); });
+    var logoutBtn = document.getElementById('btn-logout');
+    if (logoutBtn) logoutBtn.addEventListener('click', doLogout);
     document.getElementById('app-overlay').addEventListener('click', function () { toggleSidebar(false); });
 
     var expandBtn = document.getElementById('btn-expand-sidebar');
@@ -179,6 +199,11 @@
     if (nombre) nombre.textContent = m.nombre;
     App.refreshIcons();
   };
+
+  // Los gráficos del inicio toman sus colores al dibujarse: se redibujan
+  document.addEventListener('temacambio', function () {
+    if (router.currentPath() === '/' && document.getElementById('page-container')) router._handle();
+  });
 
   router.onNavigate(function (page, path) {
     var hayUsuarios = App.hayUsuarios();
@@ -211,6 +236,12 @@
       document.body.style.overflow = ''; // el shell se va con el cajón abierto
       root.innerHTML = '';
       page.render(root, router);
+      // Sin barra superior: el botón de modo claro/oscuro va flotando
+      var flotante = document.createElement('div');
+      flotante.className = 'tema-flotante';
+      flotante.innerHTML = App.temaBotonHTML('btn-expandir tema-boton');
+      root.appendChild(flotante);
+      App.refreshIcons();
       return;
     }
 

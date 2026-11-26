@@ -60,7 +60,7 @@ App.Summaries = class Summaries {
         + '<thead><tr>'
           + '<th>Identificador</th><th>Tipo</th><th>Fecha ref.</th>'
           + '<th style="text-align: right;">Docs</th><th>Estado SUNAT</th>'
-          + '<th>Ticket</th><th></th>'
+          + '<th>Ticket</th><th data-acciones></th>'
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
       + '</table>';
@@ -84,13 +84,10 @@ App.Summaries = class Summaries {
       + '<td style="color: rgb(71 85 105);">' + App.escapeHtml(s.fecha_referencia) + '</td>'
       + '<td style="text-align: right; font-weight: 700;">' + App.escapeHtml(s.total_documentos) + '</td>'
       + '<td>' + App.estadoBadgeHTML(s.estado_sunat) + '</td>'
-      + '<td class="text-xs font-mono" style="color: rgb(100 116 139);">' + App.escapeHtml(s.ticket || '—') + '</td>'
-      + '<td>'
-        + '<button type="button" data-refresh="' + s.id + '" ' + (refreshing ? 'disabled' : '') + ' '
-          + 'style="color: rgb(37 99 235); padding: 0.25rem 0.5rem; border-radius: 0.375rem; font-size: 0.75rem; font-weight: 700; background: transparent; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem;">'
-          + '<i data-lucide="' + (refreshing ? 'loader-2' : 'refresh-ccw') + '" class="w-[14px] h-[14px] ' + (refreshing ? 'icon-spin' : '') + '"></i> Refrescar'
-        + '</button>'
-      + '</td>'
+      + '<td class="text-xs font-mono" style="color: rgb(100 116 139);">' + App.escapeHtml(s.ticket || '-') + '</td>'
+      + '<td>' + App.accionesHTML([
+        { attrs: 'data-refresh="' + s.id + '"', icono: 'refresh-ccw', texto: 'Consultar estado en SUNAT', tono: 'azul', cargando: refreshing },
+      ]) + '</td>'
       + '</tr>';
   }
 
@@ -287,7 +284,7 @@ App.NewSummaryModal = class NewSummaryModal {
                   + '</span>'
                 + '</div>'
                 + '<div class="text-xs" style="color: rgb(100 116 139); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">'
-                  + App.escapeHtml((b.cliente && b.cliente.razon_social) || '—')
+                  + App.escapeHtml((b.cliente && b.cliente.razon_social) || '-')
                 + '</div>'
               + '</div>'
             + '</label>'

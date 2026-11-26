@@ -96,7 +96,7 @@ var App = window.App || (window.App = {});
               + '<th style="text-align: right;">Mínimo</th>'
               + '<th style="text-align: right;">Costo</th>'
               + '<th style="text-align: right;">Valorizado</th>'
-              + '<th style="width: 5.5rem;"></th>'
+              + '<th data-acciones></th>'
             + '</tr></thead>'
             + '<tbody>'
             + lista.map(function (p) {
@@ -111,7 +111,7 @@ var App = window.App || (window.App = {});
                 + '<td>'
                   + '<div style="font-weight: 600; font-size: 0.8125rem;">' + App.escapeHtml(p.descripcion) + '</div>'
                   + '<div class="text-xs" style="color: rgb(148 163 184);">'
-                    + '<span class="font-mono">' + App.escapeHtml(p.codigo) + '</span> · ' + App.escapeHtml(p.categoria || '—')
+                    + '<span class="font-mono">' + App.escapeHtml(p.codigo) + '</span> · ' + App.escapeHtml(p.categoria || '-')
                   + '</div>'
                 + '</td>'
                 + '<td class="text-right" data-order="' + stock + '"><span class="badge" style="' + estilo + '">' + App.fmtNumber(stock, 0) + '</span></td>'
@@ -119,12 +119,10 @@ var App = window.App || (window.App = {});
                 + '<td class="text-right text-xs" style="color: rgb(100 116 139);" data-order="' + Number(p.costo_unitario || 0) + '">' + App.fmtMoney(p.costo_unitario) + '</td>'
                 + '<td class="text-right font-semibold" data-order="' + (stock * Number(p.costo_unitario || 0)) + '">' + App.fmtMoney(stock * Number(p.costo_unitario || 0)) + '</td>'
                 + '<td>'
-                  + '<div style="display: flex; gap: 0.25rem; justify-content: flex-end;">'
-                    + '<button data-ajustar="' + p.id + '" title="Registrar movimiento" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(37 99 235); background: transparent; border: none; cursor: pointer;">'
-                      + '<i data-lucide="sliders-horizontal" class="w-4 h-4"></i></button>'
-                    + '<button data-historial="' + p.id + '" title="Ver movimientos" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(100 116 139); background: transparent; border: none; cursor: pointer;">'
-                      + '<i data-lucide="history" class="w-4 h-4"></i></button>'
-                  + '</div>'
+                  + App.accionesHTML([
+                    { attrs: 'data-ajustar="' + p.id + '"', icono: 'sliders-horizontal', texto: 'Registrar movimiento', tono: 'azul' },
+                    { attrs: 'data-historial="' + p.id + '"', icono: 'history', texto: 'Ver movimientos', tono: 'gris' },
+                  ])
                 + '</td>'
                 + '</tr>';
             }).join('')
@@ -163,7 +161,7 @@ var App = window.App || (window.App = {});
                 + '<td class="text-right font-semibold" style="color: ' + (cant >= 0 ? 'rgb(22 163 74)' : 'rgb(220 38 38)') + ';" data-order="' + cant + '">'
                   + (cant >= 0 ? '+' : '') + App.fmtNumber(cant, 0)
                 + '</td>'
-                + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(m.motivo || '—') + '</td>'
+                + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(m.motivo || '-') + '</td>'
                 + '</tr>';
             }).join('')
             + '</tbody>'
@@ -228,7 +226,7 @@ var App = window.App || (window.App = {});
                 + '<td><span class="badge" style="' + meta.style + '">' + meta.label + '</span></td>'
                 + '<td class="text-right font-semibold" style="color: ' + (cant >= 0 ? 'rgb(22 163 74)' : 'rgb(220 38 38)') + ';">'
                   + (cant >= 0 ? '+' : '') + App.fmtNumber(cant, 0) + '</td>'
-                + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(m.motivo || '—') + '</td>'
+                + '<td class="text-xs" style="color: rgb(100 116 139);">' + App.escapeHtml(m.motivo || '-') + '</td>'
                 + '</tr>';
             }).join('')
             + '</tbody></table></div>';

@@ -80,10 +80,10 @@ var App = window.App || (window.App = {});
           + '</div>'
         : '<table class="table-std js-dt" data-dt-key="compras" data-dt-order="0:desc" data-dt-buscar="Buscar por proveedor, documento o fecha...">'
               + '<thead><tr>'
-                + '<th>Fecha</th><th>Documento</th><th>Proveedor</th>'
+                + '<th>Fecha</th><th data-principal>Documento</th><th>Proveedor</th>'
                 + '<th style="text-align: right;">Ítems</th>'
                 + '<th style="text-align: right;">Total</th>'
-                + '<th style="width: 5.5rem;"></th>'
+                + '<th data-acciones></th>'
               + '</tr></thead>'
               + '<tbody>'
               + compras.map(function (c) {
@@ -100,12 +100,10 @@ var App = window.App || (window.App = {});
                   + '<td class="text-right text-xs" data-order="' + c.items.length + '">' + c.items.length + '</td>'
                   + '<td class="text-right font-semibold" data-order="' + Number(c.total || 0) + '">' + App.fmtMoney(c.total) + '</td>'
                   + '<td>'
-                    + '<div style="display: flex; gap: 0.25rem; justify-content: flex-end;">'
-                      + '<button data-ver="' + c.id + '" title="Ver detalle" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(37 99 235); background: transparent; border: none; cursor: pointer;">'
-                        + '<i data-lucide="eye" class="w-4 h-4"></i></button>'
-                      + '<button data-borrar="' + c.id + '" title="Eliminar y revertir stock" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(220 38 38); background: transparent; border: none; cursor: pointer;">'
-                        + '<i data-lucide="trash-2" class="w-4 h-4"></i></button>'
-                    + '</div>'
+                    + App.accionesHTML([
+                      { attrs: 'data-ver="' + c.id + '"', icono: 'eye', texto: 'Ver detalle', tono: 'azul' },
+                      { attrs: 'data-borrar="' + c.id + '"', icono: 'trash-2', texto: 'Eliminar y revertir stock', tono: 'rojo' },
+                    ])
                   + '</td>'
                   + '</tr>';
               }).join('')
@@ -146,7 +144,7 @@ var App = window.App || (window.App = {});
               + '<div style="grid-column: 1 / -1;">'
                 + '<label class="label">Proveedor *</label>'
                 + '<select id="c-proveedor" class="input js-select" data-search="true" data-placeholder="Selecciona un proveedor" data-search-placeholder="Buscar proveedor..." data-clearable="true">'
-                  + '<option value="">— Selecciona un proveedor —</option>'
+                  + '<option value="">Selecciona un proveedor</option>'
                   + proveedores.map(function (p) {
                     return '<option value="' + p.id + '"' + (String(p.id) === String(f.proveedor_id) ? ' selected' : '') + '>'
                       + App.escapeHtml(p.razon_social) + ' (' + App.escapeHtml(p.num_doc) + ')</option>';
@@ -238,7 +236,7 @@ var App = window.App || (window.App = {});
             + '</tbody>'
           + '</table>'
         + '</div>'
-        + '<div style="display: flex; justify-content: flex-end; padding-top: 1rem; margin-top: 0.5rem; border-top: 1px solid rgb(241 245 249);">'
+        + '<div style="display: flex; justify-content: flex-end; padding-top: 1rem; margin-top: 0.5rem; ">'
           + '<div style="text-align: right;">'
             + '<div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: rgb(100 116 139);">Total de la compra</div>'
             + '<div id="cp-total" style="font-size: 1.5rem; font-weight: 800;">' + App.fmtMoney(self._total()) + '</div>'
@@ -251,7 +249,7 @@ var App = window.App || (window.App = {});
       var cuerpo = ''
         + '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem; font-size: 0.875rem;">'
           + '<div><div class="text-xs" style="color: rgb(148 163 184);">Proveedor</div><div style="font-weight: 600;">' + App.escapeHtml(c.proveedor) + '</div></div>'
-          + '<div><div class="text-xs" style="color: rgb(148 163 184);">RUC</div><div class="font-mono">' + App.escapeHtml(c.proveedor_doc || '—') + '</div></div>'
+          + '<div><div class="text-xs" style="color: rgb(148 163 184);">RUC</div><div class="font-mono">' + App.escapeHtml(c.proveedor_doc || '-') + '</div></div>'
           + '<div><div class="text-xs" style="color: rgb(148 163 184);">Documento</div><div class="font-mono">' + App.escapeHtml(tipoDocLabel(c.tipo_doc) + ' ' + c.serie + '-' + c.numero) + '</div></div>'
           + '<div><div class="text-xs" style="color: rgb(148 163 184);">Fecha</div><div>' + App.escapeHtml(c.fecha) + '</div></div>'
         + '</div>'

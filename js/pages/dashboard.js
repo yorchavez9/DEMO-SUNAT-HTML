@@ -216,6 +216,7 @@ var App = window.App || (window.App = {});
 
     _renderCharts() {
       if (!window.Chart) return;
+      var tc = App.temaColores(); // colores de ejes y tooltips según el modo claro/oscuro
 
       this._destroyCharts();
 
@@ -249,9 +250,9 @@ var App = window.App || (window.App = {});
               plugins: {
                 legend: { display: false },
                 tooltip: {
-                  backgroundColor: 'white',
-                  titleColor: 'rgb(15 23 42)',
-                  bodyColor: 'rgb(51 65 85)',
+                  backgroundColor: tc.superficie,
+                  titleColor: tc.titulo,
+                  bodyColor: tc.texto,
                   borderWidth: 0,
                   padding: 12,
                   cornerRadius: 10,
@@ -266,13 +267,13 @@ var App = window.App || (window.App = {});
               scales: {
                 x: {
                   grid: { display: false },
-                  ticks: { color: 'rgb(100 116 139)', font: { weight: '600', size: 11 } },
+                  ticks: { color: tc.tenue, font: { weight: '600', size: 11 } },
                   border: { display: false },
                 },
                 y: {
-                  grid: { color: 'rgb(226 232 240)', borderDash: [3, 3] },
+                  grid: { color: tc.grid, borderDash: [3, 3] },
                   ticks: {
-                    color: 'rgb(100 116 139)',
+                    color: tc.tenue,
                     font: { size: 11 },
                     callback: function (v) { return v >= 1000 ? (v / 1000).toFixed(0) + 'K' : v; },
                   },
@@ -298,7 +299,7 @@ var App = window.App || (window.App = {});
                   data: entries.map(function (e) { return e[1]; }),
                   backgroundColor: entries.map(function (e) { return COLORS_ESTADO[e[0]] || '#94a3b8'; }),
                   borderWidth: 3,
-                  borderColor: 'white',
+                  borderColor: tc.superficie,
                   hoverOffset: 6,
                 }],
               },
@@ -310,7 +311,7 @@ var App = window.App || (window.App = {});
                   legend: {
                     position: 'bottom',
                     labels: {
-                      color: 'rgb(51 65 85)',
+                      color: tc.texto,
                       font: { size: 11, weight: '600' },
                       usePointStyle: true,
                       boxWidth: 8,
@@ -318,9 +319,9 @@ var App = window.App || (window.App = {});
                     },
                   },
                   tooltip: {
-                    backgroundColor: 'white',
-                    titleColor: 'rgb(15 23 42)',
-                    bodyColor: 'rgb(51 65 85)',
+                    backgroundColor: tc.superficie,
+                    titleColor: tc.titulo,
+                    bodyColor: tc.texto,
                     borderWidth: 0,
                     padding: 10,
                     cornerRadius: 8,
@@ -347,7 +348,7 @@ var App = window.App || (window.App = {});
                 data: this.porMoneda.monedas.map(function (m) { return m.total; }),
                 backgroundColor: this.porMoneda.monedas.map(function (_, i) { return COLORS_MONEDA[i % COLORS_MONEDA.length]; }),
                 borderWidth: 3,
-                borderColor: 'white',
+                borderColor: tc.superficie,
                 hoverOffset: 6,
               }],
             },
@@ -359,7 +360,7 @@ var App = window.App || (window.App = {});
                 legend: {
                   position: 'bottom',
                   labels: {
-                    color: 'rgb(51 65 85)',
+                    color: tc.texto,
                     font: { size: 11, weight: '700' },
                     usePointStyle: true,
                     boxWidth: 8,
@@ -367,9 +368,9 @@ var App = window.App || (window.App = {});
                   },
                 },
                 tooltip: {
-                  backgroundColor: 'white',
-                  titleColor: 'rgb(15 23 42)',
-                  bodyColor: 'rgb(51 65 85)',
+                  backgroundColor: tc.superficie,
+                  titleColor: tc.titulo,
+                  bodyColor: tc.texto,
                   borderWidth: 0,
                   padding: 10,
                   cornerRadius: 8,

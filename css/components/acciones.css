@@ -1,0 +1,159 @@
+/* ═════════════════════════════════════════════════════════
+   ACCIONES DE FILA (js/components/acciones.js)
+
+   Botones de icono con tooltip + menú "⋯" con lo que no cabe.
+   Cuántos se ven sueltos lo decide acciones.js por ancho de pantalla.
+   ═════════════════════════════════════════════════════════ */
+
+.acc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  flex-wrap: nowrap;
+}
+
+.acc-btn,
+.acc-mas {
+  --acc-color: rgb(100 116 139);
+  --acc-fondo: rgb(100 116 139 / 0.1);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.625rem;
+  background: transparent;
+  color: var(--acc-color);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s, color 0.15s, transform 0.1s;
+}
+.acc-btn svg,
+.acc-mas svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  stroke-width: 2;
+}
+.acc-btn:hover:not(:disabled),
+.acc-mas:hover,
+.acc-mas.is-open {
+  background: var(--acc-fondo);
+}
+.acc-btn:active:not(:disabled),
+.acc-mas:active { transform: scale(0.94); }
+.acc-btn:focus-visible,
+.acc-mas:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(59 130 246 / 0.3);
+}
+.acc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* El "⋯" solo aparece cuando alguna acción no cabe (lo activa acciones.js) */
+.acc-mas { display: none; }
+.acc-mas.is-open { color: rgb(15 23 42); }
+
+/* Tonos: color del icono y fondo suave al pasar el ratón */
+.acc-azul   { --acc-color: rgb(37 99 235);  --acc-fondo: rgb(37 99 235 / 0.1); }
+.acc-indigo { --acc-color: rgb(79 70 229);  --acc-fondo: rgb(79 70 229 / 0.1); }
+.acc-gris   { --acc-color: rgb(100 116 139); --acc-fondo: rgb(100 116 139 / 0.12); }
+.acc-ambar  { --acc-color: rgb(217 119 6);  --acc-fondo: rgb(217 119 6 / 0.12); }
+.acc-verde  { --acc-color: rgb(22 163 74);  --acc-fondo: rgb(22 163 74 / 0.1); }
+.acc-rojo   { --acc-color: rgb(220 38 38);  --acc-fondo: rgb(220 38 38 / 0.1); }
+
+/* ── Menú flotante ─────────────────────────────────────── */
+.acc-menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 12.5rem;
+  padding: 0.375rem;
+  background: white;
+  border-radius: 0.875rem;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 16px 40px -12px rgb(15 23 42 / 0.3);
+  animation: acc-entrar 0.12s ease-out;
+}
+.acc-menu[hidden] { display: none; }
+@keyframes acc-entrar {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.acc-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: rgb(30 41 59);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.acc-menu-item:hover:not(:disabled),
+.acc-menu-item:focus-visible {
+  outline: none;
+  background: rgb(241 245 249);
+}
+.acc-menu-item:disabled { opacity: 0.45; cursor: not-allowed; }
+.acc-menu-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.5rem;
+  background: var(--acc-fondo);
+  color: var(--acc-color);
+  flex-shrink: 0;
+}
+.acc-menu-icono svg { width: 1rem; height: 1rem; }
+.acc-menu-item.acc-rojo { color: rgb(220 38 38); }
+/* Separa grupos (p. ej. "Anular") con aire, sin línea */
+.acc-menu-sep { height: 0.375rem; }
+
+/* ── Tooltip ───────────────────────────────────────────── */
+.acc-tip {
+  position: fixed;
+  z-index: 70;
+  padding: 0.3125rem 0.5rem;
+  border-radius: 0.4375rem;
+  background: rgb(15 23 42);
+  color: white;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgb(15 23 42 / 0.2);
+}
+.acc-tip[hidden] { display: none; }
+
+/* ── Modo oscuro ───────────────────────────────────────── */
+html[data-theme="dark"] .acc-azul   { --acc-color: rgb(96 165 250);  --acc-fondo: rgb(96 165 250 / 0.12); }
+html[data-theme="dark"] .acc-indigo { --acc-color: rgb(129 140 248); --acc-fondo: rgb(129 140 248 / 0.12); }
+html[data-theme="dark"] .acc-gris   { --acc-color: rgb(148 163 184); --acc-fondo: rgb(148 163 184 / 0.12); }
+html[data-theme="dark"] .acc-ambar  { --acc-color: rgb(251 191 36);  --acc-fondo: rgb(251 191 36 / 0.12); }
+html[data-theme="dark"] .acc-verde  { --acc-color: rgb(74 222 128);  --acc-fondo: rgb(74 222 128 / 0.12); }
+html[data-theme="dark"] .acc-rojo   { --acc-color: rgb(248 113 113); --acc-fondo: rgb(248 113 113 / 0.12); }
+html[data-theme="dark"] .acc-mas.is-open { color: rgb(241 245 249); }
+html[data-theme="dark"] .acc-menu { background: #080D14; box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.7); }
+html[data-theme="dark"] .acc-menu-item { color: rgb(203 213 225); }
+html[data-theme="dark"] .acc-menu-item:hover:not(:disabled),
+html[data-theme="dark"] .acc-menu-item:focus-visible { background: #0B111A; }
+html[data-theme="dark"] .acc-menu-item.acc-rojo { color: rgb(248 113 113); }
+html[data-theme="dark"] .acc-tip { background: rgb(241 245 249); color: rgb(15 23 42); }
+
+@media (prefers-reduced-motion: reduce) {
+  .acc-menu { animation: none; }
+  .acc-btn, .acc-mas { transition: none; }
+}

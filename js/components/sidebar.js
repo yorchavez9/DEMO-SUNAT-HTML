@@ -58,7 +58,6 @@ var App = window.App || (window.App = {});
       this.currentPath = opts.currentPath || '/';
       this.onNavigate = opts.onNavigate;
       this.onClose = opts.onClose;
-      this.onLogout = opts.onLogout;
       this.onCollapseDesktop = opts.onCollapseDesktop || null;
       this.root = null;
     }
@@ -135,27 +134,9 @@ var App = window.App || (window.App = {});
         + '</nav>'
         + '<div class="app-sidebar-pie">'
           + this._linkHTML({ path: '/configuracion', icon: 'settings', label: 'Configuración' })
-          + this._userBoxHTML()
         + '</div>';
     }
 
-    _userBoxHTML() {
-      var session = App.getSession();
-      if (!session) return '';
-      return ''
-        + '<div style="display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; background: rgb(248 250 252); border-radius: 0.75rem;">'
-          + '<div style="width: 2rem; height: 2rem; background: rgb(37 99 235); color: white; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 800; flex-shrink: 0;">'
-            + App.escapeHtml(session.usuario.substring(0, 2).toUpperCase())
-          + '</div>'
-          + '<div style="flex: 1; min-width: 0;">'
-            + '<div style="font-size: 0.75rem; font-weight: 700; color: rgb(15 23 42); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">' + App.escapeHtml(session.nombre) + '</div>'
-            + '<div style="font-size: 0.625rem; color: rgb(100 116 139); text-transform: uppercase; letter-spacing: 0.05em;">@' + App.escapeHtml(session.usuario) + '</div>'
-          + '</div>'
-          + '<button id="sidebar-logout" title="Cerrar sesión" style="padding: 0.375rem; color: rgb(148 163 184); background: transparent; border: none; border-radius: 0.375rem; cursor: pointer; flex-shrink: 0;">'
-            + '<i data-lucide="log-out" class="w-4 h-4"></i>'
-          + '</button>'
-        + '</div>';
-    }
 
     render(root) {
       this.root = root;
@@ -194,9 +175,6 @@ var App = window.App || (window.App = {});
 
       var collapseBtn = this.root.querySelector('#sidebar-collapse');
       if (collapseBtn && this.onCollapseDesktop) collapseBtn.addEventListener('click', function () { self.onCollapseDesktop(); });
-
-      var logoutBtn = this.root.querySelector('#sidebar-logout');
-      if (logoutBtn && this.onLogout) logoutBtn.addEventListener('click', function () { self.onLogout(); });
     }
   };
 })();

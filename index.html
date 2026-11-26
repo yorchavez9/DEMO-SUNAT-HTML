@@ -7,6 +7,19 @@
     <meta name="theme-color" content="#2563eb" />
     <title>Facturación electrónica SUNAT</title>
 
+    <!-- Modo claro / oscuro: se fija antes de pintar para que no destelle.
+         Usa lo que eligió el usuario o, si nunca eligió, lo del sistema. -->
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('sistema_v1_tema'); } catch (e) {}
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -34,6 +47,9 @@
     <!-- Estilo completo de DataTables. No se carga la hoja de la librería:
          sus bordes, degradados y `color: !important` no se podían pisar. -->
     <link rel="stylesheet" href="./css/components/tabla.css" />
+    <link rel="stylesheet" href="./css/components/acciones.css" />
+    <!-- Va al final: pisa los colores de todo lo anterior en modo oscuro -->
+    <link rel="stylesheet" href="./css/tema-oscuro.css" />
   </head>
   <body>
     <div id="root"></div>
@@ -60,8 +76,10 @@
 
     <script src="./js/components/select.js"></script>
     <script src="./js/components/tabla.js"></script>
+    <script src="./js/components/acciones.js"></script>
     <script src="./js/components/sidebar.js"></script>
     <script src="./js/components/modal.js"></script>
+    <script src="./js/components/sunat.js"></script>
     <script src="./js/components/clientSelector.js"></script>
     <script src="./js/components/itemsTable.js"></script>
     <script src="./js/components/productPicker.js"></script>
@@ -77,10 +95,8 @@
     <script src="./js/pages/contactos.js"></script>
     <script src="./js/pages/compras.js"></script>
     <script src="./js/pages/inventario.js"></script>
-    <script src="./js/pages/newInvoice.js"></script>
-    <script src="./js/pages/newBoleta.js"></script>
-    <script src="./js/pages/newCreditNote.js"></script>
-    <script src="./js/pages/newDebitNote.js"></script>
+    <script src="./js/pages/comprobanteVenta.js"></script>
+    <script src="./js/pages/notaComprobante.js"></script>
     <script src="./js/pages/newDispatchGuide.js"></script>
     <script src="./js/pages/documentList.js"></script>
     <script src="./js/pages/summaries.js"></script>

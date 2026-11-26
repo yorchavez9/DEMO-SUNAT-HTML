@@ -1,12 +1,10 @@
 var App = window.App || (window.App = {});
 
 (function () {
-  var AFECTACIONES = [
-    { cod: '10', label: '10 — Gravado (IGV 18%)' },
-    { cod: '20', label: '20 — Exonerado' },
-    { cod: '30', label: '30 — Inafecto' },
-    { cod: '40', label: '40 — Exportación' },
-  ];
+  // Cat. 07 completo (js/components/sunat.js)
+  var AFECTACIONES = App.CAT07_AFECTACION.map(function (a) {
+    return { cod: a.cod, label: a.cod + ' - ' + a.desc };
+  });
 
   function unidadSym(cod) {
     var u = (App.SUNAT_UNITS || []).find(function (x) { return x.cod === cod; });
@@ -63,11 +61,11 @@ var App = window.App || (window.App = {});
       return ''
         + '<table class="table-std js-dt" data-dt-key="productos" data-dt-buscar="Buscar producto, código o categoría...">'
           + '<thead><tr>'
-            + '<th>Código</th><th>Descripción</th><th>Und</th>'
+            + '<th>Código</th><th data-principal>Descripción</th><th>Und</th>'
             + '<th style="text-align: right;">Precio</th>'
             + '<th style="text-align: right;">Costo</th>'
             + '<th style="text-align: right;">Stock</th>'
-            + '<th style="width: 5.5rem;"></th>'
+            + '<th data-acciones></th>'
           + '</tr></thead>'
           + '<tbody>' + lista.map(this._filaHTML).join('') + '</tbody>'
         + '</table>';
@@ -77,7 +75,7 @@ var App = window.App || (window.App = {});
       var sinStock = p.controla_stock !== false && Number(p.stock || 0) <= 0;
       var bajo = p.controla_stock !== false && !sinStock && Number(p.stock || 0) <= Number(p.stock_min || 0);
       var stockHTML = p.controla_stock === false
-        ? '<span style="color: rgb(148 163 184);">—</span>'
+        ? '<span style="color: rgb(148 163 184);">-</span>'
         : '<span class="badge" style="' + (sinStock
             ? 'background: rgb(254 226 226); color: rgb(153 27 27);'
             : bajo
@@ -90,9 +88,12 @@ var App = window.App || (window.App = {});
         ? '<span class="badge" style="background: rgb(243 244 246); color: rgb(75 85 99); margin-left: 0.375rem;">Inactivo</span>'
         : '';
 
-      var exonerado = p.tip_afe_igv !== '10'
-        ? '<span class="badge" style="background: rgb(238 242 255); color: rgb(55 48 163); margin-left: 0.375rem;">Afect. ' + App.escapeHtml(p.tip_afe_igv) + '</span>'
-        : '';
+      var afe = App.CAT07_AFECTACION.find(function (a) { return a.cod === p.tip_afe_igv; });
+      var exonerado = (p.tip_afe_igv !== '10'
+        ? '<span class="badge" style="background: rgb(238 242 255); color: rgb(55 48 163); margin-left: 0.375rem;">' + App.escapeHtml(p.tip_afe_igv + ' ' + (afe ? afe.grupo : '')) + '</span>'
+        : '')
+        + (parseFloat(p.porcentaje_isc) > 0 ? '<span class="badge" style="background: rgb(254 243 199); color: rgb(146 64 14); margin-left: 0.375rem;">ISC ' + App.escapeHtml(String(p.porcentaje_isc)) + '%</span>' : '')
+        + (parseFloat(p.icbper) > 0 ? '<span class="badge" style="background: rgb(220 252 231); color: rgb(22 101 52); margin-left: 0.375rem;">ICBPER</span>' : '');
 
       // data-order lleva el valor crudo: si no, "S/ 1,200.00" se ordenaría
       // como texto y 1,200 quedaría antes que 900
@@ -100,19 +101,17 @@ var App = window.App || (window.App = {});
         + '<td class="font-mono text-xs">' + App.escapeHtml(p.codigo) + '</td>'
         + '<td>'
           + '<div style="font-weight: 600;">' + App.escapeHtml(p.descripcion) + inactivo + exonerado + '</div>'
-          + '<div class="text-xs" style="color: rgb(148 163 184);">' + App.escapeHtml(p.categoria || '—') + '</div>'
+          + '<div class="text-xs" style="color: rgb(148 163 184);">' + App.escapeHtml(p.categoria || '-') + '</div>'
         + '</td>'
         + '<td class="text-xs">' + App.escapeHtml(unidadSym(p.unidad)) + '</td>'
         + '<td class="text-right font-semibold" data-order="' + Number(p.precio_unitario || 0) + '">' + App.fmtMoney(p.precio_unitario) + '</td>'
         + '<td class="text-right text-xs" style="color: rgb(100 116 139);" data-order="' + Number(p.costo_unitario || 0) + '">' + App.fmtMoney(p.costo_unitario) + '</td>'
         + '<td class="text-right" data-order="' + (p.controla_stock === false ? -1 : Number(p.stock || 0)) + '">' + stockHTML + '</td>'
         + '<td>'
-          + '<div style="display: flex; gap: 0.25rem; justify-content: flex-end;">'
-            + '<button data-editar="' + p.id + '" title="Editar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(37 99 235); background: transparent; border: none; cursor: pointer;">'
-              + '<i data-lucide="pencil" class="w-4 h-4"></i></button>'
-            + '<button data-borrar="' + p.id + '" title="Eliminar" style="padding: 0.3rem; border-radius: 0.375rem; color: rgb(220 38 38); background: transparent; border: none; cursor: pointer;">'
-              + '<i data-lucide="trash-2" class="w-4 h-4"></i></button>'
-          + '</div>'
+          + App.accionesHTML([
+            { attrs: 'data-editar="' + p.id + '"', icono: 'pencil', texto: 'Editar', tono: 'azul' },
+            { attrs: 'data-borrar="' + p.id + '"', icono: 'trash-2', texto: 'Eliminar', tono: 'rojo' },
+          ])
         + '</td>'
         + '</tr>';
     }
@@ -126,7 +125,7 @@ var App = window.App || (window.App = {});
       var nombres = App.DB.categoriasActivas().map(function (c) { return c.nombre; });
       if (actual && nombres.indexOf(actual) === -1) nombres.unshift(actual);
 
-      return '<option value="">— Sin categoría —</option>'
+      return '<option value="">Sin categoría</option>'
         + nombres.map(function (n) {
           return '<option value="' + App.escapeHtml(n) + '"' + (n === actual ? ' selected' : '') + '>'
             + App.escapeHtml(n) + '</option>';
@@ -165,7 +164,7 @@ var App = window.App || (window.App = {});
           + campo('Unidad de medida',
               '<select id="f-unidad" class="input js-select" data-search="true" data-search-placeholder="Buscar unidad...">'
               + (App.SUNAT_UNITS || []).map(function (u) {
-                return '<option value="' + u.cod + '"' + (u.cod === (p.unidad || 'NIU') ? ' selected' : '') + '>' + u.cod + ' — ' + u.desc + '</option>';
+                return '<option value="' + u.cod + '"' + (u.cod === (p.unidad || 'NIU') ? ' selected' : '') + '>' + u.cod + ' - ' + u.desc + '</option>';
               }).join('')
               + '</select>')
         + '</div>'
@@ -181,12 +180,23 @@ var App = window.App || (window.App = {});
               }).join('')
               + '</select>')
         + '</div>'
+        + '<p class="text-xs" style="color: rgb(100 116 139); margin-top: 0.25rem;">En gravados el precio incluye IGV; en IVAP (17) incluye el 4%; en gratuitos (11-16, 21, 31-37) es el valor referencial sin IGV.</p>'
+        + '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.875rem; margin-top: 0.875rem;">'
+          + campo('Sistema ISC (Cat. 08)',
+              '<select id="f-tip-isc" class="input js-select">'
+              + App.CAT08_SISTEMA_ISC.map(function (x) {
+                return '<option value="' + x.cod + '"' + (x.cod === (p.tip_sis_isc || '01') ? ' selected' : '') + '>' + x.cod + ' - ' + x.desc + '</option>';
+              }).join('')
+              + '</select>')
+          + campo('ISC (%)', '<input id="f-isc" type="number" min="0" step="0.01" class="input text-right" value="' + (p.porcentaje_isc != null ? p.porcentaje_isc : '') + '" placeholder="Vacío si no aplica" />',
+              'Licores, cigarrillos, combustibles…')
+        + '</div>'
         + '<div style="margin-top: 0.875rem;">'
           + campo('ICBPER por unidad (S/)', '<input id="f-icbper" type="number" min="0" step="0.01" class="input text-right" value="' + (p.icbper != null ? p.icbper : '') + '" placeholder="Vacío si no aplica" />',
               'Solo para bolsas plásticas. Si lo dejas vacío el producto no lleva ICBPER.')
         + '</div>'
 
-        + '<div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgb(241 245 249);">'
+        + '<div style="margin-top: 1.25rem; padding-top: 1rem; ">'
           + '<label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; color: rgb(51 65 85); cursor: pointer;">'
             + '<input id="f-controla-stock" type="checkbox" ' + (p.controla_stock !== false ? 'checked' : '') + ' /> Controlar stock de este producto'
           + '</label>'
@@ -311,6 +321,7 @@ var App = window.App || (window.App = {});
 
       var controlaStock = c.querySelector('#f-controla-stock').checked;
       var icbper = num('#f-icbper');
+      var isc = num('#f-isc');
 
       var datos = {
         codigo: codigo,
@@ -323,6 +334,8 @@ var App = window.App || (window.App = {});
         tip_afe_igv: c.querySelector('#f-afectacion').value,
         icbper: icbper,
         factor_icbper: icbper,
+        porcentaje_isc: isc > 0 ? isc : null,
+        tip_sis_isc: isc > 0 ? c.querySelector('#f-tip-isc').value : null,
         controla_stock: controlaStock,
         stock_min: controlaStock ? (num('#f-stock-min') || 0) : null,
         activo: c.querySelector('#f-activo').checked,
